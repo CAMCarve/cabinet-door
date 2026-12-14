@@ -1,0 +1,798 @@
+{
+  "id": "cabinet-door",
+  "name": "CAMCarve Cabinet Door",
+  "version": "0.3.0",
+  "min_host_version": "0.63.0",
+  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
+  "capabilities": [
+    "commands@0.2",
+    "dialog@0.1"
+  ],
+  "$defs": {
+    "tool": {
+      "type": "string",
+      "default": "none",
+      "x-solidcraft-choices": "hook"
+    }
+  },
+  "runtime": {
+    "module": "cabinetdoor.wasm",
+    "commands": [
+      "document.inspect",
+      "routing.job_setup",
+      "routing.list",
+      "routing.tool.add",
+      "routing.tool.edit",
+      "routing.toolpath.chamfer",
+      "routing.toolpath.delete",
+      "routing.toolpath.fluting",
+      "routing.toolpath.pocket",
+      "routing.toolpath.profile",
+      "routing.toolpath.quick_engrave",
+      "routing.toolpath.regenerate",
+      "sketch.arc.three_point",
+      "sketch.conic",
+      "sketch.create",
+      "sketch.finish",
+      "sketch.inspect",
+      "sketch.line",
+      "solid.chamfer",
+      "solid.extrude",
+      "timeline.delete"
+    ],
+    "limits": {
+      "fuel": 100000000000,
+      "memory_mib": 128,
+      "deadline_ms": 30000
+    },
+    "entries": [
+      {
+        "name": "cabinet-door",
+        "kind": "command",
+        "effect": "edit",
+        "dialog_hook": true,
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Cabinet Door"
+          },
+          {
+            "kind": "menu",
+            "name": "Cabinet Door"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "description": "One-piece MDF cabinet doors, drawn with their routing toolpaths",
+          "x-solidcraft-icon": "icons/cabinet-door.svg",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-preview": false,
+          "properties": {
+            "units": {
+              "title": "Units",
+              "description": "Units for the sizes below: a plain number is in these; a written unit (19 mm, 3/4 in) always wins",
+              "x-solidcraft-section": "Door",
+              "type": "string",
+              "default": "in",
+              "oneOf": [
+                {
+                  "const": "in",
+                  "title": "Inches"
+                },
+                {
+                  "const": "mm",
+                  "title": "Millimetres"
+                }
+              ]
+            },
+            "style": {
+              "title": "Door style",
+              "description": "The panels' shape. Shaker: square. Cathedral: an arch between shoulders at the top (Double: at the bottom too). Oval: an ellipse. Arched: an arch across the top (Double: and the bottom). Corner Radius: a round notch at each corner",
+              "type": "string",
+              "default": "Shaker",
+              "oneOf": [
+                {
+                  "const": "Shaker",
+                  "title": "Shaker",
+                  "x-solidcraft-icon": "icons/style-shaker.svg"
+                },
+                {
+                  "const": "Cathedral",
+                  "title": "Cathedral",
+                  "x-solidcraft-icon": "icons/style-cathedral.svg"
+                },
+                {
+                  "const": "Double Cathedral",
+                  "title": "Double Cathedral",
+                  "x-solidcraft-icon": "icons/style-double-cathedral.svg"
+                },
+                {
+                  "const": "Oval",
+                  "title": "Oval",
+                  "x-solidcraft-icon": "icons/style-oval.svg"
+                },
+                {
+                  "const": "Arched",
+                  "title": "Arched",
+                  "x-solidcraft-icon": "icons/style-arched.svg"
+                },
+                {
+                  "const": "Double Arched",
+                  "title": "Double Arched",
+                  "x-solidcraft-icon": "icons/style-double-arched.svg"
+                },
+                {
+                  "const": "Corner Radius",
+                  "title": "Corner Radius",
+                  "x-solidcraft-icon": "icons/style-corner-radius.svg"
+                }
+              ]
+            },
+            "width": {
+              "title": "Door width",
+              "description": "The finished door's width: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "18 1/2 in"
+            },
+            "height": {
+              "title": "Door height",
+              "description": "The finished door's height: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "28 3/4 in"
+            },
+            "thickness": {
+              "title": "Door thickness",
+              "description": "The MDF's thickness: Door Profile cuts through it: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "3/4 in"
+            },
+            "count": {
+              "title": "Doors",
+              "description": "How many doors alike to draw, side by side",
+              "type": "string",
+              "default": "1"
+            },
+            "per_row": {
+              "title": "Doors a row",
+              "description": "How many go side by side before a new row starts above",
+              "type": "string",
+              "default": "10"
+            },
+            "gap": {
+              "title": "Gap between doors",
+              "description": "Space between the doors laid out: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1 in"
+            },
+            "stile": {
+              "title": "Stile width",
+              "description": "The frame's sides: from the door's edge to the panels: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "x-solidcraft-section": "Frame",
+              "type": "string",
+              "default": "2 in"
+            },
+            "top_rail": {
+              "title": "Top rail",
+              "description": "From the door's top to the panels; under an arch, to its peak: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "2 1/4 in"
+            },
+            "bottom_rail": {
+              "title": "Bottom rail",
+              "description": "From the door's bottom to the panels; over a bottom arch (the Double styles), to its lowest point: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "2 1/4 in"
+            },
+            "arch_rail": {
+              "title": "Top rail at the arch's ends",
+              "description": "From the door's top to where the arch starts: the arch rises from there to the top rail. The Double styles' bottom arch rises as much: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "5 1/2 in",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "style",
+                    "eq": "Cathedral"
+                  },
+                  {
+                    "field": "style",
+                    "eq": "Double Cathedral"
+                  },
+                  {
+                    "field": "style",
+                    "eq": "Arched"
+                  },
+                  {
+                    "field": "style",
+                    "eq": "Double Arched"
+                  }
+                ]
+              }
+            },
+            "shoulder": {
+              "title": "Shoulder width",
+              "description": "The ledge from each stile to the arch: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "2 1/4 in",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "style",
+                    "eq": "Cathedral"
+                  },
+                  {
+                    "field": "style",
+                    "eq": "Double Cathedral"
+                  }
+                ]
+              }
+            },
+            "corner_radius": {
+              "title": "Corner radius",
+              "description": "The round notch at each panel corner: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "3 1/2 in",
+              "x-solidcraft-visible-when": {
+                "any": [
+                  {
+                    "field": "style",
+                    "eq": "Corner Radius"
+                  }
+                ]
+              }
+            },
+            "panel_rows": {
+              "title": "Panel rows",
+              "description": "Panels up the door, split by centre rails",
+              "type": "string",
+              "default": "1",
+              "oneOf": [
+                {
+                  "const": "1",
+                  "title": "1 row"
+                },
+                {
+                  "const": "2",
+                  "title": "2 rows"
+                },
+                {
+                  "const": "3",
+                  "title": "3 rows"
+                },
+                {
+                  "const": "4",
+                  "title": "4 rows"
+                },
+                {
+                  "const": "5",
+                  "title": "5 rows"
+                },
+                {
+                  "const": "6",
+                  "title": "6 rows"
+                }
+              ]
+            },
+            "panel_cols": {
+              "title": "Panel columns",
+              "description": "Panels across the door, split by centre rails",
+              "type": "string",
+              "default": "1",
+              "oneOf": [
+                {
+                  "const": "1",
+                  "title": "1 column"
+                },
+                {
+                  "const": "2",
+                  "title": "2 columns"
+                },
+                {
+                  "const": "3",
+                  "title": "3 columns"
+                },
+                {
+                  "const": "4",
+                  "title": "4 columns"
+                },
+                {
+                  "const": "5",
+                  "title": "5 columns"
+                },
+                {
+                  "const": "6",
+                  "title": "6 columns"
+                }
+              ]
+            },
+            "center_rail": {
+              "title": "Centre rail width",
+              "description": "The rails between panels: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "2 1/4 in"
+            },
+            "raised": {
+              "title": "Raised panels",
+              "description": "Raised: a pocket ring round each panel leaves its field standing, its edge cut along the panel line. Off: each panel pocketed flat",
+              "x-solidcraft-section": "Panels",
+              "type": "boolean",
+              "default": true
+            },
+            "panel_edge": {
+              "title": "Panel edge width",
+              "description": "Raised panels: the pocket ring's width, from the frame to the raised field: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "2 1/8 in",
+              "x-solidcraft-visible-when": {
+                "field": "raised",
+                "eq": true
+              }
+            },
+            "pocket_depth": {
+              "title": "Pocket depth",
+              "description": "How deep the panels (or the rings round raised ones) are pocketed: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "3/8 in"
+            },
+            "inside_edge": {
+              "title": "Inside edge",
+              "description": "The frame's inside edge round each panel: a V-groove on the line, a chamfer into the panel, or none",
+              "type": "string",
+              "default": "on",
+              "oneOf": [
+                {
+                  "const": "on",
+                  "title": "V-bit on the line"
+                },
+                {
+                  "const": "inside",
+                  "title": "Chamfer inside"
+                },
+                {
+                  "const": "off",
+                  "title": "Off"
+                }
+              ]
+            },
+            "inside_depth": {
+              "title": "Inside edge depth",
+              "description": "How deep the V-bit cuts the inside edge: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/4 in"
+            },
+            "outside_edge": {
+              "title": "Outside edge",
+              "description": "A V-bit along the door's outline, easing its edge",
+              "type": "string",
+              "default": "on",
+              "oneOf": [
+                {
+                  "const": "on",
+                  "title": "V-bit on the line"
+                },
+                {
+                  "const": "off",
+                  "title": "Off"
+                }
+              ]
+            },
+            "outside_depth": {
+              "title": "Outside edge depth",
+              "description": "How deep the V-bit cuts the outside edge: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/8 in"
+            },
+            "fluting": {
+              "title": "Fluting",
+              "description": "Flutes across each panel: one down the middle, then pairs a spacing apart while they fit",
+              "x-solidcraft-section": "Fluting",
+              "type": "string",
+              "default": "None",
+              "oneOf": [
+                {
+                  "const": "None",
+                  "title": "None",
+                  "x-solidcraft-icon": "icons/fluting-none.svg"
+                },
+                {
+                  "const": "Vertical",
+                  "title": "Vertical",
+                  "x-solidcraft-icon": "icons/fluting-vertical.svg"
+                },
+                {
+                  "const": "Horizontal",
+                  "title": "Horizontal",
+                  "x-solidcraft-icon": "icons/fluting-horizontal.svg"
+                },
+                {
+                  "const": "Crossing",
+                  "title": "Crossing",
+                  "x-solidcraft-icon": "icons/fluting-crossing.svg"
+                }
+              ]
+            },
+            "flute_spacing": {
+              "title": "Flute spacing",
+              "description": "Distance between flutes: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "2 3/4 in"
+            },
+            "flute_depth": {
+              "title": "Flute depth",
+              "description": "How deep the flutes go: on a raised field, from its top; on a flat panel, below its floor: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/8 in"
+            },
+            "flute_inset": {
+              "title": "Flute inset",
+              "description": "Flat panels: how far the flutes stop short of the frame (raised ones stay on the field): a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/8 in",
+              "x-solidcraft-visible-when": {
+                "field": "raised",
+                "eq": false
+              }
+            },
+            "scribe_lines": {
+              "title": "Scribe lines",
+              "description": "Lines along the stiles' inside edges, as if the door were five pieces: full height, or only across the rails",
+              "x-solidcraft-section": "Scribe Lines",
+              "type": "string",
+              "default": "None",
+              "oneOf": [
+                {
+                  "const": "None",
+                  "title": "None",
+                  "x-solidcraft-icon": "icons/scribe-none.svg"
+                },
+                {
+                  "const": "Full",
+                  "title": "Full height",
+                  "x-solidcraft-icon": "icons/scribe-full.svg"
+                },
+                {
+                  "const": "Segmented",
+                  "title": "Across the rails",
+                  "x-solidcraft-icon": "icons/scribe-segmented.svg"
+                }
+              ]
+            },
+            "scribe_depth": {
+              "title": "Scribe depth",
+              "description": "How deep the scribe lines go: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/8 in"
+            },
+            "create_model": {
+              "title": "Make a 3D model",
+              "description": "Build each door as a solid with every toolpath's cut in it (pocket, panel edge, flutes, scribe lines, inside and outside edges), with the bits they cut with, to see the finished door. The bodies are named MD Door 1, MD Door 2…; running it again replaces them",
+              "x-solidcraft-section": "3D Model",
+              "type": "boolean",
+              "default": true
+            },
+            "create_toolpaths": {
+              "title": "Create toolpaths",
+              "description": "Have SolidCraft make the toolpaths over the drawings: Door Panel Pocket, Door Raised Panel Edge, Door Fluting Lines, Door Scribe Lines, Door Inside Edge, Door Outside Edge, then Door Profile cutting each door out, as its own forms would: drawn, timed, and editable from the Routing tab. Run also sets the job's material: the door thickness, and material big enough for the doors. The bits the toolpaths cut with are the design's own tools: added when it does not have them, set to the bits below when it does",
+              "x-solidcraft-section": "Toolpaths",
+              "type": "boolean",
+              "default": true
+            },
+            "profile_tool": {
+              "title": "Door Profile tool",
+              "description": "Door Profile's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "profile_bit": {
+              "title": "Profile bit diameter",
+              "description": "Door Profile's end mill: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/4 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "profile_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "profile_tabs": {
+              "title": "Tabs",
+              "description": "Tabs holding each door to the sheet (0: none)",
+              "type": "string",
+              "default": "0",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "pocket_tool": {
+              "title": "Door Panel Pocket tool",
+              "description": "Door Panel Pocket's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "pocket_bit": {
+              "title": "Pocket bit diameter",
+              "description": "Door Panel Pocket's end mill: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/4 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "pocket_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "panel_tool": {
+              "title": "Door Raised Panel Edge tool",
+              "description": "Door Raised Panel Edge's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "panel_bit_type": {
+              "title": "Raised panel bit",
+              "description": "Door Raised Panel Edge's bit, run along the panel line at the pocket depth: an end mill is cut with the routing profile, a V-bit with quick engrave",
+              "type": "string",
+              "default": "end_mill",
+              "oneOf": [
+                {
+                  "const": "end_mill",
+                  "title": "End mill"
+                },
+                {
+                  "const": "v_bit",
+                  "title": "V-bit"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "panel_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "panel_bit": {
+              "title": "Raised panel bit diameter",
+              "description": "Door Raised Panel Edge's bit: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/2 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "panel_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "edge_tool": {
+              "title": "Inside and outside edge tool",
+              "description": "Inside and outside edge's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "edge_bit": {
+              "title": "Edge V-bit diameter",
+              "description": "The inside and outside edges' V-bit: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/2 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "edge_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "edge_angle": {
+              "title": "Edge V-bit angle",
+              "description": "The edge V-bit's included angle, degrees",
+              "type": "number",
+              "default": 90,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "edge_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "flute_tool": {
+              "title": "Door Fluting Lines tool",
+              "description": "Door Fluting Lines's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "flute_bit_type": {
+              "title": "Flute bit",
+              "description": "Door Fluting Lines' bit",
+              "type": "string",
+              "default": "ball_nose",
+              "oneOf": [
+                {
+                  "const": "ball_nose",
+                  "title": "Ball nose"
+                },
+                {
+                  "const": "end_mill",
+                  "title": "End mill"
+                },
+                {
+                  "const": "v_bit",
+                  "title": "V-bit"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "flute_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "flute_bit": {
+              "title": "Flute bit diameter",
+              "description": "Door Fluting Lines' bit: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/4 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "flute_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "scribe_tool": {
+              "title": "Door Scribe Lines tool",
+              "description": "Door Scribe Lines's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "scribe_bit_type": {
+              "title": "Scribe bit",
+              "description": "Door Scribe Lines' bit",
+              "type": "string",
+              "default": "end_mill",
+              "oneOf": [
+                {
+                  "const": "ball_nose",
+                  "title": "Ball nose"
+                },
+                {
+                  "const": "end_mill",
+                  "title": "End mill"
+                },
+                {
+                  "const": "v_bit",
+                  "title": "V-bit"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "scribe_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "scribe_bit": {
+              "title": "Scribe bit diameter",
+              "description": "Door Scribe Lines' bit; the lines run its radius past the door's ends: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/8 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "scribe_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
+            "vbit_angle": {
+              "title": "Flute, scribe and panel V-bit angle",
+              "description": "The included angle of the flute, scribe or raised panel bit when it is a V-bit set here (a picked tool has its own), degrees",
+              "type": "number",
+              "default": 90,
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "any": [
+                      {
+                        "field": "panel_tool",
+                        "eq": "none"
+                      },
+                      {
+                        "field": "flute_tool",
+                        "eq": "none"
+                      },
+                      {
+                        "field": "scribe_tool",
+                        "eq": "none"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

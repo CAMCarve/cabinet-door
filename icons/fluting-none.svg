@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Fluting: None</title>
+  <path d="M17 5L47 5L47 59L17 59Z" fill="#e2e8ef"/>
+  <path d="M23 11L41 11L41 53L23 53Z" fill="#b8c3cf"/>
+  <path d="M23 11L41 11L41 53L23 53Z" fill="none" stroke="#34465b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M17 5L47 5L47 59L17 59Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

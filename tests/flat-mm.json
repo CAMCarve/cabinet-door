@@ -1,0 +1,1 @@
+{"entry":"cabinet-door","params":{"units":"mm","width":"400","height":"700","thickness":"18","stile":"60","top_rail":"60","bottom_rail":"60","raised":false,"pocket_depth":"6","fluting":"Vertical","flute_spacing":"50","flute_depth":"3","create_toolpaths":false},"expect":{"reply":{"result":{"doors":1,"panels":1,"flutes":5,"toolpaths":[]}},"model":{"body_count":1}}}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Cabinet Door</title>
+  <path d="M18.14 -2L51.05 17L45.86 20L12.95 1Z" fill="#b8c3cf"/>
+  <path d="M51.05 63L51.05 17L45.86 20L45.86 66Z" fill="#8e9faf"/>
+  <path d="M12.95 47L45.86 66L45.86 20L12.95 1Z" fill="#e2e8ef"/>
+  <path d="M18.54 10.21L40.26 22.75L35.98 24.88L22.82 17.28Z" fill="#b9ddf8"/>
+  <path d="M18.54 44.25L18.54 10.21L22.82 17.28L22.82 42.12Z" fill="#328bd3"/>
+  <path d="M40.26 56.79L40.26 22.75L35.98 24.88L35.98 49.72Z" fill="#236ead"/>
+  <path d="M18.54 44.25L40.26 56.79L35.98 49.72L22.82 42.12Z" fill="#236ead"/>
+  <path d="M22.82 42.12L35.98 49.72L35.98 24.88L22.82 17.28Z" fill="#e2e8ef"/>
+  <path d="M18.54 44.25L22.82 42.12" fill="none" stroke="#34465b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M40.26 56.79L35.98 49.72" fill="none" stroke="#34465b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M40.26 22.75L35.98 24.88" fill="none" stroke="#34465b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.54 10.21L22.82 17.28" fill="none" stroke="#34465b" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22.82 42.12L35.98 49.72L35.98 24.88L22.82 17.28Z" fill="none" stroke="#34465b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M18.54 44.25L40.26 56.79L40.26 22.75L18.54 10.21Z" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="42.57" cy="41.1" r="2.4" fill="#c06f00" stroke="#34465b" stroke-width="1.6"/>
+  <path d="M12.95 47L45.86 66L51.05 63L51.05 17L18.14 -2L12.95 1L12.95 47Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M12.95 1L45.86 20L45.86 66" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M45.86 20L51.05 17" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

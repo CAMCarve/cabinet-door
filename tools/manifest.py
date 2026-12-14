@@ -1,0 +1,116 @@
+# Writes plugin.json, the manifest, with the dialog's fields: edit the fields here, then run
+#   python3 -I tools/manifest.py plugin.json
+import json, sys
+LEN = "a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)"
+props = {}
+last_section = [None]
+def f(key, section, title, desc, **kw):
+    # A field naming a section starts a new heading: name it on the section's first field only.
+    d = {"title": title, "description": desc}
+    if section != last_section[0]:
+        d["x-solidcraft-section"] = section
+        last_section[0] = section
+    d.update(kw); props[key] = d
+def length(key, section, title, default, desc, **kw):
+    f(key, section, title, f"{desc}: {LEN}", type="string", default=default, **kw)
+def choice(key, section, title, default, opts, desc, icons=None, **kw):
+    # icons: each option's picture is icons/<icons>-<const, lower case>.svg (tools/make_icons.py)
+    one = [{"const": c, "title": t} for c, t in opts]
+    if icons:
+        for o in one:
+            o["x-solidcraft-icon"] = f"icons/{icons}-{o['const'].lower().replace(' ', '-')}.svg"
+    f(key, section, title, desc, type="string", default=default, oneOf=one, **kw)
+raised = {"field": "raised", "eq": True}
+flat = {"field": "raised", "eq": False}
+tp = {"field": "create_toolpaths", "eq": True}
+BITS = [("ball_nose", "Ball nose"), ("end_mill", "End mill"), ("v_bit", "V-bit")]
+# The raised panel edge runs on a closed line: the routing profile takes an end mill (or a bull
+# nose, picked as a tool), quick engrave a V-bit; fluting, which takes ball noses, only runs open
+# lines. So the form offers no ball nose here.
+PANEL_BITS = [("end_mill", "End mill"), ("v_bit", "V-bit")]
+S = "Door"
+choice("units", S, "Units", "in", [("in", "Inches"), ("mm", "Millimetres")], "Units for the sizes below: a plain number is in these; a written unit (19 mm, 3/4 in) always wins")
+STYLES = ["Shaker", "Cathedral", "Double Cathedral", "Oval", "Arched", "Double Arched", "Corner Radius"]
+choice("style", S, "Door style", "Shaker", [(s, s) for s in STYLES], "The panels' shape. Shaker: square. Cathedral: an arch between shoulders at the top (Double: at the bottom too). Oval: an ellipse. Arched: an arch across the top (Double: and the bottom). Corner Radius: a round notch at each corner", icons="style")
+length("width", S, "Door width", "18 1/2 in", "The finished door's width")
+length("height", S, "Door height", "28 3/4 in", "The finished door's height")
+length("thickness", S, "Door thickness", "3/4 in", "The MDF's thickness: Door Profile cuts through it")
+f("count", S, "Doors", "How many doors alike to draw, side by side", type="string", default="1")
+f("per_row", S, "Doors a row", "How many go side by side before a new row starts above", type="string", default="10")
+length("gap", S, "Gap between doors", "1 in", "Space between the doors laid out")
+S = "Frame"
+length("stile", S, "Stile width", "2 in", "The frame's sides: from the door's edge to the panels")
+def style_in(*names):
+    return {"x-solidcraft-visible-when": {"any": [{"field": "style", "eq": n} for n in names]}}
+length("top_rail", S, "Top rail", "2 1/4 in", "From the door's top to the panels; under an arch, to its peak")
+length("bottom_rail", S, "Bottom rail", "2 1/4 in", "From the door's bottom to the panels; over a bottom arch (the Double styles), to its lowest point")
+length("arch_rail", S, "Top rail at the arch's ends", "5 1/2 in", "From the door's top to where the arch starts: the arch rises from there to the top rail. The Double styles' bottom arch rises as much", **style_in("Cathedral", "Double Cathedral", "Arched", "Double Arched"))
+length("shoulder", S, "Shoulder width", "2 1/4 in", "The ledge from each stile to the arch", **style_in("Cathedral", "Double Cathedral"))
+length("corner_radius", S, "Corner radius", "3 1/2 in", "The round notch at each panel corner", **style_in("Corner Radius"))
+rows = [(str(i), f"{i} row" + ("s" if i > 1 else "")) for i in range(1, 7)]
+cols = [(str(i), f"{i} column" + ("s" if i > 1 else "")) for i in range(1, 7)]
+choice("panel_rows", S, "Panel rows", "1", rows, "Panels up the door, split by centre rails")
+choice("panel_cols", S, "Panel columns", "1", cols, "Panels across the door, split by centre rails")
+length("center_rail", S, "Centre rail width", "2 1/4 in", "The rails between panels")
+S = "Panels"
+f("raised", S, "Raised panels", "Raised: a pocket ring round each panel leaves its field standing, its edge cut along the panel line. Off: each panel pocketed flat", type="boolean", default=True)
+length("panel_edge", S, "Panel edge width", "2 1/8 in", "Raised panels: the pocket ring's width, from the frame to the raised field", **{"x-solidcraft-visible-when": raised})
+length("pocket_depth", S, "Pocket depth", "3/8 in", "How deep the panels (or the rings round raised ones) are pocketed")
+choice("inside_edge", S, "Inside edge", "on", [("on", "V-bit on the line"), ("inside", "Chamfer inside"), ("off", "Off")], "The frame's inside edge round each panel: a V-groove on the line, a chamfer into the panel, or none")
+length("inside_depth", S, "Inside edge depth", "1/4 in", "How deep the V-bit cuts the inside edge")
+choice("outside_edge", S, "Outside edge", "on", [("on", "V-bit on the line"), ("off", "Off")], "A V-bit along the door's outline, easing its edge")
+length("outside_depth", S, "Outside edge depth", "1/8 in", "How deep the V-bit cuts the outside edge")
+S = "Fluting"
+choice("fluting", S, "Fluting", "None", [("None", "None"), ("Vertical", "Vertical"), ("Horizontal", "Horizontal"), ("Crossing", "Crossing")], "Flutes across each panel: one down the middle, then pairs a spacing apart while they fit", icons="fluting")
+length("flute_spacing", S, "Flute spacing", "2 3/4 in", "Distance between flutes")
+length("flute_depth", S, "Flute depth", "1/8 in", "How deep the flutes go: on a raised field, from its top; on a flat panel, below its floor")
+length("flute_inset", S, "Flute inset", "1/8 in", "Flat panels: how far the flutes stop short of the frame (raised ones stay on the field)", **{"x-solidcraft-visible-when": flat})
+S = "Scribe Lines"
+choice("scribe_lines", S, "Scribe lines", "None", [("None", "None"), ("Full", "Full height"), ("Segmented", "Across the rails")], "Lines along the stiles' inside edges, as if the door were five pieces: full height, or only across the rails", icons="scribe")
+length("scribe_depth", S, "Scribe depth", "1/8 in", "How deep the scribe lines go")
+S = "3D Model"
+f("create_model", S, "Make a 3D model", "Build each door as a solid with every toolpath's cut in it (pocket, panel edge, flutes, scribe lines, inside and outside edges), with the bits they cut with, to see the finished door. The bodies are named MD Door 1, MD Door 2…; running it again replaces them", type="boolean", default=True)
+S = "Toolpaths"
+f("create_toolpaths", S, "Create toolpaths", "Have SolidCraft make the toolpaths over the drawings: Door Panel Pocket, Door Raised Panel Edge, Door Fluting Lines, Door Scribe Lines, Door Inside Edge, Door Outside Edge, then Door Profile cutting each door out, as its own forms would: drawn, timed, and editable from the Routing tab. Run also sets the job's material: the door thickness, and material big enough for the doors. The bits the toolpaths cut with are the design's own tools: added when it does not have them, set to the bits below when it does", type="boolean", default=True)
+def when_none(tool):
+    return {"x-solidcraft-visible-when": {"all": [tp, {"field": tool, "eq": "none"}]}}
+# The tool list comes from the dialog hook (reading the design's routing tools), not the
+# manifest: a fixed list would go stale with the design.
+TOOL_DEF = {"type": "string", "default": "none", "x-solidcraft-choices": "hook"}
+def tool(key, what):
+    f(key, S, f"{what} tool", f"{what}'s tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below", **{"$ref": "#/$defs/tool", "x-solidcraft-visible-when": tp})
+tool("profile_tool", "Door Profile")
+length("profile_bit", S, "Profile bit diameter", "1/4 in", "Door Profile's end mill", **when_none("profile_tool"))
+f("profile_tabs", S, "Tabs", "Tabs holding each door to the sheet (0: none)", type="string", default="0", **{"x-solidcraft-visible-when": tp})
+tool("pocket_tool", "Door Panel Pocket")
+length("pocket_bit", S, "Pocket bit diameter", "1/4 in", "Door Panel Pocket's end mill", **when_none("pocket_tool"))
+tool("panel_tool", "Door Raised Panel Edge")
+choice("panel_bit_type", S, "Raised panel bit", "end_mill", PANEL_BITS, "Door Raised Panel Edge's bit, run along the panel line at the pocket depth: an end mill is cut with the routing profile, a V-bit with quick engrave", **when_none("panel_tool"))
+length("panel_bit", S, "Raised panel bit diameter", "1/2 in", "Door Raised Panel Edge's bit", **when_none("panel_tool"))
+tool("edge_tool", "Inside and outside edge")
+length("edge_bit", S, "Edge V-bit diameter", "1/2 in", "The inside and outside edges' V-bit", **when_none("edge_tool"))
+f("edge_angle", S, "Edge V-bit angle", "The edge V-bit's included angle, degrees", type="number", default=90, **when_none("edge_tool"))
+tool("flute_tool", "Door Fluting Lines")
+choice("flute_bit_type", S, "Flute bit", "ball_nose", BITS, "Door Fluting Lines' bit", **when_none("flute_tool"))
+length("flute_bit", S, "Flute bit diameter", "1/4 in", "Door Fluting Lines' bit", **when_none("flute_tool"))
+tool("scribe_tool", "Door Scribe Lines")
+choice("scribe_bit_type", S, "Scribe bit", "end_mill", BITS, "Door Scribe Lines' bit", **when_none("scribe_tool"))
+length("scribe_bit", S, "Scribe bit diameter", "1/8 in", "Door Scribe Lines' bit; the lines run its radius past the door's ends", **when_none("scribe_tool"))
+f("vbit_angle", S, "Flute, scribe and panel V-bit angle", "The included angle of the flute, scribe or raised panel bit when it is a V-bit set here (a picked tool has its own), degrees", type="number", default=90,
+  **{"x-solidcraft-visible-when": {"all": [tp, {"any": [{"field": t, "eq": "none"} for t in ("panel_tool", "flute_tool", "scribe_tool")]}]}})
+man = {
+ "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.3.0", "min_host_version": "0.63.0",
+ "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
+ "capabilities": ["commands@0.2", "dialog@0.1"],
+ "$defs": {"tool": TOOL_DEF},
+ "runtime": {
+  "module": "cabinetdoor.wasm",
+  "commands": sorted(["document.inspect", "routing.job_setup", "routing.list", "routing.tool.add", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "solid.extrude", "timeline.delete"]),
+  "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 30000},
+  "entries": [{
+   "name": "cabinet-door", "kind": "command", "effect": "edit", "dialog_hook": True,
+   "slots": [{"kind": "ribbon", "name": "Cabinet Door"}, {"kind": "menu", "name": "Cabinet Door"}],
+   "input_schema": {"type": "object", "description": "One-piece MDF cabinet doors, drawn with their routing toolpaths",
+     "x-solidcraft-icon": "icons/cabinet-door.svg", "x-solidcraft-field-order": "declared", "x-solidcraft-sections": "collapsible", "x-solidcraft-preview": False,
+     "properties": props}}]}}
+json.dump(man, open(sys.argv[1], "w"), indent=2, ensure_ascii=False); open(sys.argv[1], "a").write("\n")

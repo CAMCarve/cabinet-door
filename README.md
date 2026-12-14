@@ -1,2 +1,149 @@
-# cabinet-door
-CAMCarve Cabinet Door for SolidCraft: one-piece MDF doors with corner joinery and panel slots, toolpaths by the native routing commands
+# CAMCarve Cabinet Door for SolidCraft
+
+One-piece MDF cabinet doors for [SolidCraft](https://github.com/tangency-labs/solidcraft): set the
+door's size, its frame, its panels, fluting and scribe lines, and the doors are drawn as sketches
+on the material's top, with their cutting toolpaths written into the design by its **own routing
+commands** — drawn, timed, and editable from the Routing tab like one made from its own form.
+
+An **altered port** of JimAndi Gadgets' Easy MDF Door Maker 13.5 for Vectric Aspire: see
+[NOTICE](NOTICE). It has all seven of the gadget's styles: **Shaker**, **Cathedral**, **Double
+Cathedral**, **Oval**, **Arched**, **Double Arched** and **Corner Radius**, each with all its
+options. The gadget's CSV door lists come next.
+
+## Needs
+
+SolidCraft 0.63.0 or later — the first release carrying the native routing commands
+(`routing.job_setup`, `routing.list`, `routing.tool.add/edit`,
+`routing.toolpath.pocket/profile/quick_engrave/chamfer/fluting/delete/regenerate`). Nothing else:
+no add-ons, no folders, no network.
+
+## Install
+
+Build it with `tools/package.sh` (needs Rust with the `wasm32-unknown-unknown` target and
+`wasm-tools`). In SolidCraft, open Preferences › Plugins › Install plugin… and choose
+`dist/cabinet-door`. Review the permissions: the document and sketch commands it draws with, and
+the routing commands it makes the toolpaths with. It asks for no folders and no network.
+
+It appears under **Cabinet Door** in the ribbon and in the plugin menu.
+
+## Using it
+
+Click **Cabinet Door**. Every size takes the form's units (inches by default, as
+the gadget's), a fraction (`3/4`, `1 1/2`) or its own unit (`19 mm`, `3/4 in`); a written unit
+always wins.
+
+| Section | Fields |
+|---|---|
+| Door | Units, style, width, height, thickness, number of doors, doors a row, gap |
+| Frame | Stile width, top and bottom rails, panel rows and columns (1 to 6), centre rail width; the top rail at the arch's ends (arched styles), the shoulder width (Cathedral styles), the corner radius (Corner Radius) |
+| Panels | Raised panels, panel edge width, pocket depth, inside edge (V-bit on the line, chamfer inside, off) and its depth, outside edge and its depth |
+| Fluting | None, vertical, horizontal or crossing; spacing, depth, inset on flat panels |
+| Scribe Lines | None, full height, or across the rails; depth |
+| 3D Model | Make a 3D model |
+| Toolpaths | Create toolpaths, and each operation's tool: one from the design's routing tools, by name and size, or None and the bit's type, diameter and V angle |
+
+It draws, each a sketch:
+
+| Sketch | What |
+|---|---|
+| `MD_DoorOutlines` | each door's outline |
+| `MD_PanelFrames` | each panel's frame: the stiles' and rails' inside edges |
+| `MD_PanelPockets` | raised panels: each frame with its panel line inside, the pocket ring between |
+| `MD_Flutes` | the flutes, as the gadget lays them out: one down the middle, then pairs a spacing apart while they fit |
+| `MD_ScribeLines` | lines along the stiles' inside edges, a scribe bit's radius past the door's ends |
+
+The doors sit a margin in from the material's corner: the gap between doors, or the profile bit's
+width if that's more. Running it again deletes the last run's `MD_` sketches and toolpaths first.
+
+### 3D model
+
+With **Make a 3D model** on (the default), each door is also built as a solid, `MD Door 1`,
+`MD Door 2`…, with every toolpath's cut in it, to see the finished door before cutting it. The
+door is its outline extruded down the door's thickness from the material's top, then cut with the
+bits the toolpaths use (a picked tool's own size and angle, else the form's bit):
+
+| Feature | What it cuts |
+|---|---|
+| `MD_Model Pocket` | the pocket rings round raised fields, or flat panels whole, at the pocket depth |
+| `MD_Model Raised Panel Edge` | a V-bit: a bevel on the field's edge; an end mill: half its diameter off the field |
+| `MD_Model Inside Edge`, `MD_Model Outside Edge` | the V-bit's bevel along the frame's and the door's top edges |
+| `MD_Model Flutes`, `MD_Model Scribe Lines` | a groove as wide as the bit at its depth: a V for a V-bit, flat-bottomed for the others |
+
+A V-bit cuts no deeper than its cone reaches, so the model shows where a bit is too small for
+its depth. Tabs, the ramps at the flutes' ends and a ball nose's round bottom aren't modelled. The
+sketches the model is extruded from are hidden; the toolpaths still use them.
+
+### The job and the tools
+
+Run also sets the design's routing job's material: the material thickness the door thickness, and
+the material grown to fit the doors laid out with their margin (it's never made smaller), its
+corner at 0, 0. The job's type and units are left as the design holds them.
+
+The bits the toolpaths cut with are the design's own routing tools, under names the run owns
+(`MD_ProfileBit`, `MD_PanelPocketBit`, `MD_PanelEdgeBit`, `MD_EdgeBit`, `MD_FluteBit`,
+`MD_ScribeBit`): added when the design does not have them, set to the form's bit (kind, diameter,
+V angle) when it does. The cutting data beside them — speeds, feeds, pass depths — belongs to the
+Routing tab and is never touched.
+
+### Toolpaths
+
+With **Create toolpaths** on, the gadget's seven toolpaths are made, in cutting order. Each is an
+ordinary routing toolpath: drawn, timed, and editable from the Routing tab.
+
+Each operation's **Tool** picks one of the design's routing tools. The dropdown offers only the
+tools that can cut that operation (end mills for the pocket and profile, V-bits for the edges…),
+each titled with its number, name and size (`T2 – 1/4 in end mill · Ø 0.25 in`), and the line
+under it shows the picked tool's name, kind, size, and the speeds and feeds the design holds for
+it: `T8 – 60 deg V-bit · V-bit Ø 0.5 in, 60° · MDF: 18000 rpm, feed 3000 mm/min, plunge 750
+mm/min, pass 1.6 mm`. With None, the line lists the tools to pick from. The toolpath records the
+tool by name, with the cutting data the Routing tab holds for it. A tool that can't do the job is
+refused before anything is drawn. With **None**, the tool the run owns is used, at the form's bit.
+
+| Toolpath | Routing command | Over |
+|---|---|---|
+| Door Panel Pocket | Pocket, offset | the rings round raised fields, or flat panels whole |
+| Door Raised Panel Edge | Profile on the line (end mill) or Quick Engrave (V-bit) | the raised fields' edges, at the pocket depth |
+| Door Fluting Lines | Fluting | the flutes |
+| Door Scribe Lines | Fluting, full depth | the scribe lines |
+| Door Inside Edge | Quick Engrave (V-bit on the line) or Chamfer (inside) | the panel frames |
+| Door Outside Edge | Quick Engrave, V-bit | the door outlines |
+| Door Profile | Profile, outside, through | the door outlines, with the form's tabs |
+
+### Differences from the gadget
+
+- The pocket is cut with one bit: the routing pocket has no separate clearing tool.
+- The routing fluting takes no start depth, so flutes in a flat panel are cut at full depth
+  from the top (the panel's pocket is cut first). On a raised field they ramp in and out.
+- The gadget's raised panel bit defaults to a ball nose run along the panel line. The routing
+  profile takes no ball nose, and the fluting that does only runs open lines, so the form's
+  raised panel bit is an end mill (the default) or a V-bit, and a picked tool for it must be an
+  end mill, bull nose or V-bit.
+- The scribe lines run past the door by the scribe bit's radius, not the flute bit's.
+- The styles' sizes are the Shaker fields plus three: the top rail is always measured to the
+  panel's top (under an arch, its peak) and the bottom rail to its bottom; *Top rail at the
+  arch's ends* is the gadget's rail where an arch starts, and the Double styles' bottom arch
+  rises as much as the top one. The dialog's defaults are the same for every style, not the
+  gadget's per-style ones.
+- A curved panel's line is its frame moved the panel edge width inwards, sharp where an arch
+  meets a shoulder; the Oval's is an ellipse with each half-axis that much shorter, as the
+  gadget draws it. The flutes are clipped to the raised field (or to the frame moved the flute
+  inset in, on a flat panel).
+- No door name text, and no CSV door lists yet.
+- A run makes at most 250 host commands: about 200 drawn lines and shapes. Make fewer doors, or
+  fewer flutes, at a time.
+
+## Develop
+
+The dialog's fields are written into `plugin.json` by `tools/manifest.py`: edit them there.
+
+```sh
+cargo test                              # geometry, the toolpath asks and the hook
+cargo clippy --all-targets -- -D warnings
+tools/package.sh                        # dist/cabinet-door.zip
+solidcraft-cli plugin check dist/cabinet-door
+solidcraft-cli plugin test dist/cabinet-door.zip   # tests/*.json on the real host
+```
+
+The toolpath asks, the tool picks and the hook's listing are in `src/routing.rs` and
+`src/tools.rs`, unit-tested natively; the drive that runs them over the open design is in
+`src/lib.rs`.

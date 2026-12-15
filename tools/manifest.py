@@ -99,7 +99,7 @@ length("scribe_bit", S, "Scribe bit diameter", "1/8 in", "Door Scribe Lines' bit
 f("vbit_angle", S, "Flute, scribe and panel V-bit angle", "The included angle of the flute, scribe or raised panel bit when it is a V-bit set here (a picked tool has its own), degrees", type="number", default=90,
   **{"x-solidcraft-visible-when": {"all": [tp, {"any": [{"field": t, "eq": "none"} for t in ("panel_tool", "flute_tool", "scribe_tool")]}]}})
 man = {
- "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.3.0", "min_host_version": "0.63.0",
+ "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.3.1", "min_host_version": "0.63.0",
  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
  "capabilities": ["commands@0.2", "dialog@0.1"],
  "$defs": {"tool": TOOL_DEF},
@@ -109,7 +109,7 @@ man = {
   "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 30000},
   "entries": [{
    "name": "cabinet-door", "kind": "command", "effect": "edit", "dialog_hook": True,
-   "slots": [{"kind": "ribbon", "name": "Cabinet Door"}, {"kind": "menu", "name": "Cabinet Door"}],
+   "slots": [{"kind": "ribbon", "name": "Routing", "label": "Cabinet Door", "model_group": False}, {"kind": "menu", "name": "Cabinet Door"}],
    "input_schema": {"type": "object", "description": "One-piece MDF cabinet doors, drawn with their routing toolpaths",
      "x-solidcraft-icon": "icons/cabinet-door.svg", "x-solidcraft-field-order": "declared", "x-solidcraft-sections": "collapsible", "x-solidcraft-preview": False,
      "properties": props}}]}}

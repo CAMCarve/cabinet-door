@@ -5,6 +5,7 @@
 //! Nothing here calls SolidCraft: `fields` takes the design's `routing.list` reply.
 
 use crate::door::INCH;
+use crate::materials::{self, Fit, Material};
 use crate::routing::TOOL_FIELDS;
 use serde_json::{Map, Value, json};
 
@@ -12,6 +13,7 @@ use serde_json::{Map, Value, json};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cutting {
     pub material: String,
+    pub machine: String,
     pub rpm: f64,
     pub feed: f64,
     pub plunge_feed: f64,
@@ -27,7 +29,8 @@ pub struct Tool {
     pub kind: String,
     pub diameter: f64,
     pub angle_deg: f64,
-    pub cutting: Option<Cutting>,
+    /// Its cutting data, in the design's order.
+    pub cutting: Vec<Cutting>,
 }
 
 /// The design's tools with their data, as `routing.list` holds them.
@@ -37,8 +40,9 @@ pub fn design_tools(list: &Value) -> Vec<Tool> {
         .map(|ts| {
             ts.iter()
                 .map(|t| {
-                    let cutting = t["cutting"].as_array().and_then(|cs| cs.first()).map(|c| Cutting {
+                    let cutting = t["cutting"].as_array().into_iter().flatten().map(|c| Cutting {
                         material: c["material"].as_str().unwrap_or_default().to_string(),
+                        machine: c["machine"].as_str().unwrap_or_default().to_string(),
                         rpm: c["rpm"].as_f64().unwrap_or_default(),
                         feed: c["feed"].as_f64().unwrap_or_default(),
                         plunge_feed: c["plunge_feed"].as_f64().unwrap_or_default(),
@@ -50,7 +54,7 @@ pub fn design_tools(list: &Value) -> Vec<Tool> {
                         kind: t["kind"].as_str().unwrap_or_default().to_string(),
                         diameter: t["diameter"].as_f64().unwrap_or_default(),
                         angle_deg: t["angle_deg"].as_f64().unwrap_or_default(),
-                        cutting,
+                        cutting: cutting.collect(),
                     }
                 })
                 .collect()
@@ -99,11 +103,15 @@ fn label(t: &Tool) -> String {
 }
 
 /// The picked tool's line: "T5 – 60 deg V-bit · V-bit Ø 0.5 in, 60° · MDF: 18000 rpm, feed 126 in/min, plunge 37.8 in/min, pass 0.063 in".
-fn describe(t: &Tool, u: &Units) -> String {
+fn describe(t: &Tool, u: &Units, material: &Material, machine: &str) -> String {
     let mut s = format!("{} · {} {}", label(t), kind_words(&t.kind), size(t, u));
-    match &t.cutting {
-        Some(c) => {
-            let material = if c.material.is_empty() { "any material".to_string() } else { c.material.clone() };
+    match materials::fit(&t.cutting, |c| (&c.material, &c.machine), material, machine) {
+        fit @ (Fit::Own(c) | Fit::Like(c)) => {
+            let material = match fit {
+                _ if c.material.is_empty() => "any material".to_string(),
+                Fit::Like(_) => format!("{}, which {} cuts like", c.material, material.word()),
+                _ => c.material.clone(),
+            };
             s.push_str(&format!(
                 " · {}: {} rpm, feed {}, plunge {}, pass {}",
                 material,
@@ -113,7 +121,8 @@ fn describe(t: &Tool, u: &Units) -> String {
                 u.len(c.pass_depth)
             ));
         }
-        None => s.push_str(" · no speeds and feeds in the design: the routing job's defaults apply"),
+        Fit::Missing => s.push_str(&format!(" · no cutting data for {}: G-code export refuses it until the Tool Database has some", material.word())),
+        Fit::Defaults => s.push_str(" · no speeds and feeds in the design: the routing job's defaults apply"),
     }
     s
 }
@@ -172,8 +181,9 @@ fn picked<'a>(tools: &'a [Tool], value: &Value, field: &str) -> Option<&'a Tool>
         .or_else(|| tools.iter().find(|t| t.number.is_some_and(|n| format!("T{n}").eq_ignore_ascii_case(key))))
 }
 
-/// The dialog's patches: each Tool field's choices and hint. `values`: the form as filled in.
-pub fn fields(values: &Value, list: &Value) -> Value {
+/// The dialog's patches: each Tool field's choices and hint. `values`: the form as filled in;
+/// `material`: what it would cut, on `machine`.
+pub fn fields(values: &Value, list: &Value, material: &Material, machine: &str) -> Value {
     let tools = design_tools(list);
     let u = Units { inches: values["units"].as_str().unwrap_or("in") != "mm" };
     let mut out = Map::new();
@@ -190,7 +200,7 @@ pub fn fields(values: &Value, list: &Value) -> Value {
             let mut choices = vec![none_choice()];
             choices.extend(fit.iter().take(MAX_CHOICES - 1).map(|t| tool_choice(t, &u)));
             let hint = match picked(&tools, values, field) {
-                Some(t) => describe(t, &u),
+                Some(t) => describe(t, &u, material, machine),
                 None => {
                     let head = "None: the bit below. Or pick one of ";
                     format!("{head}{}", listing(&fit, &u, HINT_MAX - head.len()))
@@ -219,6 +229,23 @@ fn cap(mut s: String) -> String {
 mod tests {
     use super::*;
 
+    /// The form on a job that names no material.
+    fn fields(values: &Value, list: &Value) -> Value {
+        super::fields(values, list, &Material::default(), "")
+    }
+
+    /// The line under a Tool field is for the material picked, never another's numbers.
+    #[test]
+    fn the_picked_tools_line_is_the_materials() {
+        let hint = |tool: &str, material: &str| {
+            let out = super::fields(&json!({ "pocket_tool": tool }), &design(), &Material::find(material, &Value::Null), "My router");
+            out["pocket_tool"]["hint"].as_str().unwrap().to_string()
+        };
+        assert!(hint("1/4 in end mill", "mdf").contains("· MDF: "));
+        let none = hint("1/4 in end mill", "Aluminium");
+        assert!(none.contains("no cutting data for Aluminium") && !none.contains("rpm"), "{none}");
+    }
+
     /// A design's routing list: three tools on "My router", two with cutting data.
     fn design() -> Value {
         let cut = |mat: &str, rpm: f64, feed: f64| json!({"material": mat, "machine": "My router", "pass_depth": 1.6, "stepover": 0.4, "rpm": rpm, "feed": feed, "plunge_feed": feed / 4.0, "power_pct": 0.0, "passes": 0, "air_assist": false});
@@ -238,9 +265,9 @@ mod tests {
     fn tools_come_with_their_cutting_data() {
         let t = design_tools(&design());
         assert_eq!(t.iter().map(|t| t.number).collect::<Vec<_>>(), [Some(2), Some(5), Some(4)]);
-        let c = t[0].cutting.as_ref().unwrap();
+        let c = &t[0].cutting[0];
         assert_eq!((c.material.as_str(), c.feed), ("Hardwood", 2000.0), "the design's first entry");
-        assert_eq!(t[2].cutting, None);
+        assert!(t[2].cutting.is_empty());
     }
 
     #[test]
@@ -295,7 +322,7 @@ mod tests {
     fn a_choice_title_is_one_line_within_the_limit() {
         let u = Units { inches: true };
         let tool =
-            |name: &str| Tool { number: Some(150), name: name.into(), kind: "end_mill".into(), diameter: 6.35, angle_deg: 90.0, cutting: None };
+            |name: &str| Tool { number: Some(150), name: name.into(), kind: "end_mill".into(), diameter: 6.35, angle_deg: 90.0, cutting: vec![] };
         assert_eq!(tool_choice(&tool(" two\nlines "), &u)["title"], "T150 – two lines · Ø 0.25 in");
         let long = tool_choice(&tool(&"é".repeat(400)), &u);
         let title = long["title"].as_str().unwrap();
@@ -311,7 +338,7 @@ mod tests {
         assert_eq!(tool["x-solidcraft-choices"], "hook");
         assert!(tool.get("oneOf").is_none() && tool.get("enum").is_none());
         assert_eq!(tool["default"], "none", "a run with no tool picked uses the form's bit");
-        assert_eq!(manifest["min_host_version"], "0.63.0", "the native routing commands need 0.63.0");
+        assert_eq!(manifest["min_host_version"], "0.65.0", "the native routing commands need 0.65.0");
     }
 
     #[test]

@@ -12,7 +12,7 @@ options. The gadget's CSV door lists come next.
 
 ## Needs
 
-SolidCraft 0.63.0 or later — the first release carrying the native routing commands
+SolidCraft 0.65.0 or later — the first release carrying the native routing commands
 (`routing.job_setup`, `routing.list`, `routing.tool.add/edit`,
 `routing.toolpath.pocket/profile/quick_engrave/chamfer/fluting/delete/regenerate`). Nothing else:
 no add-ons, no folders, no network.
@@ -40,7 +40,7 @@ always wins.
 | Fluting | None, vertical, horizontal or crossing; spacing, depth, inset on flat panels |
 | Scribe Lines | None, full height, or across the rails; depth |
 | 3D Model | Make a 3D model |
-| Toolpaths | Create toolpaths, and each operation's tool: one from the design's routing tools, by name and size, or None and the bit's type, diameter and V angle |
+| Toolpaths | Create toolpaths, the job's material, and each operation's tool: one from the design's routing tools, by name and size, or None and the bit's type, diameter and V angle |
 
 It draws, each a sketch:
 
@@ -84,6 +84,12 @@ The bits the toolpaths cut with are the design's own routing tools, under names 
 `MD_ScribeBit`): added when the design does not have them, set to the form's bit (kind, diameter,
 V angle) when it does. The cutting data beside them — speeds, feeds, pass depths — belongs to the
 Routing tab and is never touched.
+
+The **Material** field lists Routing's material database and starts on the job's
+material. Picking another one changes the job's material, for every toolpath in the design: the
+reply names the others it affects. Bits with no cutting data for the material are named in the
+form and in the reply, and G-code export refuses their toolpaths until the Tool Database has
+some. Another material's numbers are never used in their place.
 
 ### Toolpaths
 

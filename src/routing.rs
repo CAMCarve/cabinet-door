@@ -6,6 +6,7 @@
 use crate::bad;
 use crate::craft::plugin::types::PluginError;
 use crate::door::{Bit, Edge, Spec};
+use crate::own_bits::OwnBit;
 use serde_json::{Value, json};
 
 /// The run's sketches. Every name starts `MD_`: a re-run deletes them and draws them again.
@@ -229,35 +230,9 @@ pub fn owned_tools(s: &Spec) -> Vec<OwnedTool> {
     out
 }
 
-/// The tool `list` (a `routing.list` reply) holds under `name`, if the design has one.
-fn held<'a>(list: &'a Value, name: &str) -> Option<&'a Value> {
-    list["tools"].as_array()?.iter().find(|t| t["name"].as_str() == Some(name))
-}
-
-/// The tools the run owns that the design does not have yet: added as they stand.
-pub fn missing_tools(list: &Value, s: &Spec) -> Vec<OwnedTool> {
-    owned_tools(s).into_iter().filter(|t| held(list, t.name).is_none()).collect()
-}
-
-/// The tools the design has but the form's bits disagree with: edited to them — kind, diameter and
-/// angle, the run's bits — while the cutting data beside them is left as the Routing tab set it.
-pub fn tool_edits(list: &Value, s: &Spec) -> Vec<Value> {
-    owned_tools(s)
-        .into_iter()
-        .filter_map(|t| {
-            let h = held(list, t.name)?;
-            let off = h["diameter"].as_f64() != Some(t.diameter)
-                || h["kind"].as_str() != Some(t.kind)
-                || t.angle_deg.is_some_and(|a| h["angle_deg"].as_f64() != Some(a));
-            off.then(|| {
-                let mut params = json!({ "tool": t.name, "kind": t.kind, "diameter": t.diameter });
-                if let Some(a) = t.angle_deg {
-                    params["angle_deg"] = json!(a);
-                }
-                params
-            })
-        })
-        .collect()
+/// [`owned_tools`] as the shared bit plan takes them.
+pub fn own_bits(s: &Spec) -> Vec<OwnBit> {
+    owned_tools(s).into_iter().map(|t| OwnBit { name: t.name.into(), kind: t.kind.into(), diameter: t.diameter, angle_deg: t.angle_deg }).collect()
 }
 
 /// The material the job's toolpaths are cut in, as a `routing.job_setup` call: the doors laid out
@@ -582,30 +557,6 @@ mod tests {
         // A picked field owns no tool for it.
         let picked = Spec::from_form(&json!({"pocket_tool": "T2"})).unwrap();
         assert!(!owned_tools(&picked).iter().any(|t| t.name == POCKET_TOOL));
-    }
-
-    #[test]
-    fn the_designs_tools_are_added_or_edited_to_the_forms() {
-        let s = Spec::from_form(&json!({"units": "mm"})).unwrap();
-        // Nothing in the design: every owned tool is added.
-        let empty = json!({"tools": []});
-        assert_eq!(missing_tools(&empty, &s).len(), 6);
-        assert!(tool_edits(&empty, &s).is_empty());
-        // The design holds the edge bit at the form's size and the profile bit at the user's.
-        let held = json!({"tools": [
-            {"name": EDGE_TOOL, "kind": "v_bit", "diameter": 12.7, "angle_deg": 90.0},
-            {"name": PROFILE_TOOL, "kind": "end_mill", "diameter": 9.525}
-        ]});
-        let missing = missing_tools(&held, &s);
-        assert_eq!(missing.len(), 4, "only the pocket, panel, flute and scribe bits are missing");
-        let edits = tool_edits(&held, &s);
-        assert_eq!(edits.len(), 1, "only the profile bit is off");
-        assert_eq!(edits[0]["tool"], PROFILE_TOOL);
-        assert!((edits[0]["diameter"].as_f64().unwrap() - 6.35).abs() < 1e-9);
-        // An angle the design disagrees with is edited too.
-        let off_angle = json!({"tools": [{"name": EDGE_TOOL, "kind": "v_bit", "diameter": 12.7, "angle_deg": 60.0}]});
-        let edits = tool_edits(&off_angle, &s);
-        assert_eq!(edits[0]["angle_deg"], 90.0);
     }
 
     #[test]

@@ -18,6 +18,7 @@ mod door;
 mod form;
 mod materials;
 mod model;
+mod own_bits;
 mod routing;
 mod shape;
 mod tools;
@@ -25,8 +26,14 @@ mod tools;
 use routing::Pick;
 
 use materials::Material;
+use own_bits::BitPlan;
 
 struct Plugin;
+
+/// The job's machine, as `routing.list` gives it; empty when it names none.
+fn machine_of(list: &Value) -> &str {
+    list["machine_name"].as_str().map(str::trim).unwrap_or_default()
+}
 
 /// The manifest, for the dialog's length defaults.
 const MANIFEST: &str = include_str!("../plugin.json");
@@ -186,20 +193,18 @@ fn picked_loops(d: &Drawn, holed: bool) -> Result<Vec<Vec<String>>, PluginError>
 /// the command budget, the toolpaths are skipped with a warning and the drawings stand.
 /// Returns the toolpath names made.
 fn toolpath_phase(
-    list: &Value,
+    tools: &BitPlan,
     changed: Option<&Material>,
     spec: &door::Spec,
     cuts: &[routing::Ask],
     drawn: &HashMap<&'static str, Drawn>,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, PluginError> {
-    let missing = routing::missing_tools(list, spec);
-    let edits = routing::tool_edits(list, spec);
-    // What the phase costs: the job setup, the tools (added and edited, disjoint sets), the
+    // What the phase costs: the job setup, the tools, the
     // sketch reads the ring and field picks take, the toolpath creates, the regenerate, and the closing read of
     // their cutting data.
     let inspects = cuts.iter().filter(|c| matches!(c.pick, Pick::Rings | Pick::Fields)).count();
-    let needed = 1 + missing.len() + edits.len() + inspects + cuts.len() + 2;
+    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 2;
     if CALLS.get() + needed > CALL_BUDGET {
         warnings.push(format!(
             "the toolpaths need {needed} more host commands than this run's budget has left: they were skipped (the doors are drawn); build fewer doors at a time"
@@ -214,16 +219,9 @@ fn toolpath_phase(
         job["material_name"] = json!(to.name);
     }
     run("routing.job_setup", &job)?;
-    // The bits: the form owns their sizes; what the Routing tab set beside them stays.
-    for t in missing {
-        let mut params = json!({ "name": t.name, "kind": t.kind, "diameter": t.diameter });
-        if let Some(a) = t.angle_deg {
-            params["angle_deg"] = json!(a);
-        }
-        run("routing.tool.add", &params)?;
-    }
-    for edit in edits {
-        run("routing.tool.edit", &edit)?;
+    // The bits: the form owns their sizes; what the user set beside them stays.
+    for (cmd, params) in &tools.calls {
+        run(cmd, params)?;
     }
     // The toolpaths, in cutting order, each over what its sketch's picks say.
     for ask in cuts {
@@ -270,10 +268,10 @@ fn job_material(form: &Value, list: &Value, toolpaths: bool) -> Result<(Material
 
 /// Host calls kept for all but the drawing: the design's routing job (one list, the last run's
 /// toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
-/// most its six, added or edited), the two sketch reads the ring and field picks take, the
+/// most its six, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
 /// toolpaths (at most its seven), the regenerate, and the job's material, the
-/// database and the closing read of the cutting data.
-const RESERVE: usize = 27;
+/// database, the starter tools and the closing read of the cutting data.
+const RESERVE: usize = 34;
 
 fn build(p: &Value) -> Result<Value, PluginError> {
     let spec = door::Spec::from_form(p)?;
@@ -298,17 +296,28 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     let cuts = if spec.toolpaths { routing::cuts(&spec, &tools)? } else { vec![] };
     let bits = routing::bits(&spec, &tools)?;
     let (job, changed) = job_material(p, &list, spec.toolpaths)?;
+    let used: Vec<String> = cuts.iter().filter_map(|c| c.params["tool"].as_str().map(String::from)).collect();
+    let owned = if spec.toolpaths {
+        let library = run("routing.library.list", &own_bits::starter_library())?;
+        own_bits::plan_bits(&routing::own_bits(&spec), &list, &library, changed.as_ref().unwrap_or(&job), machine_of(&list))
+    } else {
+        BitPlan::default()
+    };
     remove_stale(&list)?;
     cleanup()?;
     let drawn = draw(&spec, &plan)?;
     let bodies = if spec.model { build_model(&spec, &plan, &bits, &drawn, &mut warnings)? } else { vec![] };
-    let toolpaths = if spec.toolpaths { toolpath_phase(&list, changed.as_ref(), &spec, &cuts, &drawn, &mut warnings)? } else { vec![] };
+    let toolpaths = if spec.toolpaths { toolpath_phase(&owned, changed.as_ref(), &spec, &cuts, &drawn, &mut warnings)? } else { vec![] };
+    if !toolpaths.is_empty() {
+        warnings.extend(BitPlan::lines(&owned.warnings, &used));
+    }
     // Said only when the job was changed: a run short of commands skips its toolpaths.
     if let Some(to) = changed.as_ref().filter(|_| !toolpaths.is_empty()) {
         warnings.extend(materials::change_warning(&job, to, &list, |n| routing::OURS.contains(&n)));
     }
     let material = changed.as_ref().filter(|_| !toolpaths.is_empty()).unwrap_or(&job);
     Ok(json!({
+        "speeds_and_feeds": if toolpaths.is_empty() { vec![] } else { BitPlan::lines(&owned.copied, &used) },
         "material": material.is_named().then_some(&material.name),
         "doors": plan.outlines.len(),
         "panels": plan.frames.len(),
@@ -380,15 +389,17 @@ impl exports::craft::plugin::dialog_provider::Guest for Plugin {
             let database = read("routing.material.list");
             let job = Material::of_job(&list, &database);
             let material = materials::picked(&values, &job, &database).unwrap_or_else(|| job.clone());
-            let machine = list["machine_name"].as_str().map(str::trim).unwrap_or_default();
+            let machine = machine_of(&list);
             if let Value::Object(tool_fields) = tools::fields(&values, &list, &material, machine) {
                 out.extend(tool_fields);
             }
             // The bits a run of the form as it stands would cut with; none while a field can't be read.
             let designs = routing::design_tools(&list);
-            let cuts = door::Spec::from_form(&values).and_then(|s| routing::cuts(&s, &designs)).unwrap_or_default();
-            let bits: Vec<String> = cuts.iter().filter_map(|c| c.params["tool"].as_str().map(String::from)).collect();
-            let lacking = materials::lacking(bits, &list, &material, machine);
+            let library = run("routing.library.list", &own_bits::starter_library()).unwrap_or_default();
+            let (cuts, own) =
+                door::Spec::from_form(&values).and_then(|s| Ok((routing::cuts(&s, &designs)?, routing::own_bits(&s)))).unwrap_or_default();
+            let used: Vec<String> = cuts.iter().filter_map(|c| c.params["tool"].as_str().map(String::from)).collect();
+            let lacking = own_bits::plan_bits(&own, &list, &library, &material, machine).lacking_of(used, &own, &list, &material, machine);
             out.insert("material".into(), materials::field(&job, &material, &lacking, &database));
         }
         Ok(Value::Object(out).to_string())

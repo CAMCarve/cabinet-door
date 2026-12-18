@@ -1,6 +1,6 @@
 # Writes plugin.json, the manifest, with the dialog's fields: edit the fields here, then run
 #   python3 -I tools/manifest.py plugin.json
-import json, sys
+import json, os, sys
 LEN = "a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)"
 props = {}
 last_section = [None]
@@ -100,7 +100,7 @@ length("scribe_bit", S, "Scribe bit diameter", "1/8 in", "Door Scribe Lines' bit
 f("vbit_angle", S, "Flute, scribe and panel V-bit angle", "The included angle of the flute, scribe or raised panel bit when it is a V-bit set here (a picked tool has its own), degrees", type="number", default=90,
   **{"x-solidcraft-visible-when": {"all": [tp, {"any": [{"field": t, "eq": "none"} for t in ("panel_tool", "flute_tool", "scribe_tool")]}]}})
 man = {
- "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.5.0", "min_host_version": "0.65.0",
+ "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.5.1", "min_host_version": "0.65.0",
  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
  "capabilities": ["commands@0.2", "dialog@0.1"],
  "$defs": {"tool": TOOL_DEF, "material": {"type": "string", "default": "job", "x-solidcraft-choices": "hook"}},
@@ -115,3 +115,7 @@ man = {
      "x-solidcraft-icon": "icons/cabinet-door.svg", "x-solidcraft-field-order": "declared", "x-solidcraft-sections": "collapsible", "x-solidcraft-preview": False,
      "properties": props}}]}}
 json.dump(man, open(sys.argv[1], "w"), indent=2, ensure_ascii=False); open(sys.argv[1], "a").write("\n")
+# The form's hook reads each field's default from here: the whole manifest costs too much of its fuel.
+defaults = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "defaults.json")
+json.dump({k: p["default"] for k, p in props.items() if "default" in p}, open(defaults, "w"), separators=(",", ":"), ensure_ascii=False)
+open(defaults, "a").write("\n")

@@ -37,6 +37,6 @@ test -f "dist/cabinet-door/$module" || { echo "plugin.json names $module, which 
 rm -rf dist/cabinet-door/tests && cp -r tests dist/cabinet-door/tests
 # The icons: drawn by tools/make_icons.py, named in the manifest.
 cp -r icons dist/cabinet-door/icons
-cp NOTICE dist/cabinet-door/NOTICE
-(cd dist/cabinet-door && zip -qXr "../cabinet-door.zip" plugin.json "$module" NOTICE icons tests)
+cp LICENSE NOTICE dist/cabinet-door/
+(cd dist/cabinet-door && zip -qXr "../cabinet-door.zip" plugin.json "$module" LICENSE NOTICE icons tests)
 ls -l dist/*.zip

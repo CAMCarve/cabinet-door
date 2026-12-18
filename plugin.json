@@ -1,7 +1,7 @@
 {
   "id": "cabinet-door",
   "name": "CAMCarve Cabinet Door",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "min_host_version": "0.65.0",
   "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
   "capabilities": [
@@ -25,9 +25,11 @@
     "commands": [
       "document.inspect",
       "routing.job_setup",
+      "routing.library.list",
       "routing.list",
       "routing.material.list",
       "routing.tool.add",
+      "routing.tool.delete",
       "routing.tool.edit",
       "routing.toolpath.chamfer",
       "routing.toolpath.delete",

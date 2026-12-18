@@ -100,13 +100,13 @@ length("scribe_bit", S, "Scribe bit diameter", "1/8 in", "Door Scribe Lines' bit
 f("vbit_angle", S, "Flute, scribe and panel V-bit angle", "The included angle of the flute, scribe or raised panel bit when it is a V-bit set here (a picked tool has its own), degrees", type="number", default=90,
   **{"x-solidcraft-visible-when": {"all": [tp, {"any": [{"field": t, "eq": "none"} for t in ("panel_tool", "flute_tool", "scribe_tool")]}]}})
 man = {
- "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.4.0", "min_host_version": "0.65.0",
+ "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.5.0", "min_host_version": "0.65.0",
  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
  "capabilities": ["commands@0.2", "dialog@0.1"],
  "$defs": {"tool": TOOL_DEF, "material": {"type": "string", "default": "job", "x-solidcraft-choices": "hook"}},
  "runtime": {
   "module": "cabinetdoor.wasm",
-  "commands": sorted(["document.inspect", "routing.job_setup", "routing.list", "routing.material.list", "routing.tool.add", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "solid.extrude", "timeline.delete"]),
+  "commands": sorted(["document.inspect", "routing.job_setup", "routing.library.list", "routing.list", "routing.material.list", "routing.tool.add", "routing.tool.delete", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "solid.extrude", "timeline.delete"]),
   "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 30000},
   "entries": [{
    "name": "cabinet-door", "kind": "command", "effect": "edit", "dialog_hook": True,

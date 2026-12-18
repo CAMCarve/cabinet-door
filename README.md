@@ -156,3 +156,8 @@ solidcraft-cli plugin test dist/cabinet-door.zip   # tests/*.json on the real ho
 The toolpath asks, the tool picks and the hook's listing are in `src/routing.rs` and
 `src/tools.rs`, unit-tested natively; the drive that runs them over the open design is in
 `src/lib.rs`.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). `wit/plugin.wit` is SolidCraft's
+plugin interface, copyright the SolidCraft maintainers, used under the same licence. It also holds the notice of the gadget this is an altered version of, unaltered.

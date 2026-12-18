@@ -1,0 +1,7 @@
+{
+  "entry": "cabinet-door",
+  "description": "A design with 40 tools: the form's hook lists them within its fuel",
+  "design": "design-40-tools.sc",
+  "params": { "create_toolpaths": true },
+  "expect": { "model": { "body_count": 1 } }
+}

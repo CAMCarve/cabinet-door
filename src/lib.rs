@@ -36,7 +36,8 @@ fn machine_of(list: &Value) -> &str {
 }
 
 /// The manifest, for the dialog's length defaults.
-const MANIFEST: &str = include_str!("../plugin.json");
+/// Each dialog field's default, written with the manifest by tools/manifest.py.
+const DEFAULTS: &str = include_str!("defaults.json");
 
 fn bad(field: &str, reason: impl Into<String>) -> PluginError {
     PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.into() })
@@ -380,8 +381,8 @@ impl exports::craft::plugin::dialog_provider::Guest for Plugin {
         let values: Value = serde_json::from_str(&values).unwrap_or_else(|_| json!({}));
         // The lengths in the units picked, so switching Units converts those still at their default.
         let inches = form::text(&values, "units").unwrap_or("in") != "mm";
-        let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or_else(|_| json!({}));
-        let mut out = form::length_defaults(&manifest, "cabinet-door", inches);
+        let defaults: Value = serde_json::from_str(DEFAULTS).unwrap_or_default();
+        let mut out = form::length_defaults(&defaults, inches);
         // The hook runs as a read entry: `routing.list` never fails (a design with no job lists
         // nothing), and the Tool fields stay as the manifest has them when it cannot be read.
         let read = |cmd: &str| run(cmd, &json!({})).unwrap_or_default();

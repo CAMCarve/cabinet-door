@@ -187,6 +187,8 @@ pub fn fields(values: &Value, list: &Value, material: &Material, machine: &str) 
     let tools = design_tools(list);
     let u = Units { inches: values["units"].as_str().unwrap_or("in") != "mm" };
     let mut out = Map::new();
+    // Each tool's choice, made once: several fields offer the same tools.
+    let titled: Vec<Value> = tools.iter().map(|t| tool_choice(t, &u)).collect();
     for (field, kinds) in TOOL_FIELDS {
         let fit: Vec<&Tool> = tools.iter().filter(|t| kinds.contains(&t.kind.as_str())).collect();
         if fit.is_empty() {
@@ -198,7 +200,7 @@ pub fn fields(values: &Value, list: &Value, material: &Material, machine: &str) 
         } else {
             // None first, then by the design's order, each titled with its name and size.
             let mut choices = vec![none_choice()];
-            choices.extend(fit.iter().take(MAX_CHOICES - 1).map(|t| tool_choice(t, &u)));
+            choices.extend(tools.iter().zip(&titled).filter(|(t, _)| kinds.contains(&t.kind.as_str())).take(MAX_CHOICES - 1).map(|(_, c)| c.clone()));
             let hint = match picked(&tools, values, field) {
                 Some(t) => describe(t, &u, material, machine),
                 None => {

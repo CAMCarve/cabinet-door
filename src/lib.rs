@@ -307,8 +307,9 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     if let Some(to) = &changed {
         job_call.get_or_insert_with(|| json!({}))["material_name"] = json!(to.name);
     }
+    let job_said = if spec.toolpaths { routing::job_warnings(&spec, &held) } else { vec![] };
     if let Some(cut_out) = cuts.iter().find(|c| c.name == routing::PROFILE) {
-        warnings.extend(routing::job_warnings(&spec, &held));
+        warnings.extend(job_said.iter().cloned());
         let picked = tools.iter().find(|t| cut_out.params["tool"] == json!(t.name) && t.name != routing::PROFILE_TOOL);
         let bit = picked.map_or(spec.profile_bit, |t| t.diameter);
         warnings.extend(routing::gap_warning(spec.gap, bit, spec.count, |v| spec.show(v)));
@@ -318,6 +319,10 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     let drawn = draw(&spec, &plan)?;
     let bodies = if spec.model { build_model(&spec, &plan, &bits, &drawn, &mut warnings)? } else { vec![] };
     let toolpaths = if spec.toolpaths { toolpath_phase(&owned, job_call.as_ref(), &cuts, &drawn, &mut warnings)? } else { vec![] };
+    if toolpaths.is_empty() {
+        // Skipped, short of commands: the job is as it was, and nothing is cut in it.
+        warnings.retain(|w| !job_said.contains(w));
+    }
     if !toolpaths.is_empty() {
         warnings.extend(BitPlan::lines(&owned.warnings, &used));
     }

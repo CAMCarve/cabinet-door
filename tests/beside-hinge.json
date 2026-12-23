@@ -1,0 +1,24 @@
+{
+  "entry": "cabinet-door",
+  "description": "A design the Euro Hinge plugin's earlier version ran in, its cut-out toolpath named Door Profile as this plugin's was: that one is the hinge's, so it stays and is named among the design's other toolpaths",
+  "design": "design-hinge-old-run.sc",
+  "params": {
+    "material": "Aluminium"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "material": "Aluminium",
+        "warnings": [
+          "the design's job has 0.7480 in thick material and the doors are 0.7500 in thick: the run changes neither, so cutting them out goes 0.0020 in below the bottom of it. Make the two the same",
+          "the job's material grows to hold the doors: 18.9764 in x 28.8189 in becomes 20.5000 in x 30.7500 in",
+          "MD_PanelEdgeBit has no cutting data for Aluminium: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some",
+          "the job's material is now Aluminium (it was MDF), and the design's other toolpaths are cut in it too: check Profile, Hinge Hole Pocket, Milled Screw Holes, Door Profile before exporting"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

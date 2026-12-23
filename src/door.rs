@@ -104,6 +104,8 @@ pub struct Spec {
     pub count: usize,
     pub per_row: usize,
     pub gap: f64,
+    /// The job's corner, which the doors are laid out from, mm. The design's, not the form's.
+    pub corner: (f64, f64),
     pub style: Style,
     /// Stile width, top rail, bottom rail (the gadget's A, B and C for Shaker). An arched top's
     /// rail is at its peak, a double style's bottom rail at its bottom arch's lowest point.
@@ -225,6 +227,7 @@ impl Spec {
             count: whole(p, "count", 1.0, 1.0, 100.0)?,
             per_row: whole(p, "per_row", 10.0, 1.0, 100.0)?,
             gap: len("gap", 1.0)?,
+            corner: (0.0, 0.0),
             style: {
                 let name = one_of(p, "style", "Shaker", &STYLES)?;
                 Style::ALL.into_iter().find(|s| s.name() == name).unwrap_or(Style::Shaker)
@@ -452,7 +455,7 @@ pub type Seg = [[f64; 2]; 2];
 /// What the run draws, each a sketch of its own.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Plan {
-    /// Each door's outline: cut out by Door Profile, its edge by Door Outside Edge.
+    /// Each door's outline: cut out by Cabinet Door Profile, its edge by Door Outside Edge.
     pub outlines: Vec<Rect>,
     /// Each panel's inner frame (the gadget's inner frame layer), shaped by the style: Door
     /// Inside Edge, and a flat panel's pocket.
@@ -465,18 +468,18 @@ pub struct Plan {
 }
 
 /// The space round the doors, from the material's edges: the gap between doors, and at least the
-/// profile bit's width, so Door Profile and the scribe lines stay on the material.
+/// profile bit's width, so Cabinet Door Profile and the scribe lines stay on the material.
 pub fn margin(s: &Spec) -> f64 {
     s.gap.max(s.profile_bit)
 }
 
 /// Where door `i` of the run goes: left to right, `per_row` a row, rows going up, one gap apart,
-/// the first a margin in from the material's corner (the Job Setup's, at 0, 0).
+/// the first a margin in from the material's corner (the job's).
 pub fn origin(s: &Spec, i: usize) -> (f64, f64) {
     let col = i % s.per_row;
     let row = i / s.per_row;
     let m = margin(s);
-    (m + col as f64 * (s.width + s.gap), m + row as f64 * (s.height + s.gap))
+    (s.corner.0 + m + col as f64 * (s.width + s.gap), s.corner.1 + m + row as f64 * (s.height + s.gap))
 }
 
 /// The material the doors need, (width, height) in mm: the doors laid out and a margin round them.
@@ -717,6 +720,13 @@ mod tests {
         assert_eq!(plan(&s).unwrap().outlines[0].x0, 20.0);
         let (w, h) = material_size(&s);
         assert!(near(w, 2.0 * 400.0 + 20.0 + 40.0) && near(h, 2.0 * 700.0 + 20.0 + 40.0));
+        // From the job's corner, when it is elsewhere: the material they need is the same.
+        let moved = Spec { corner: (50.0, 30.0), ..s.clone() };
+        for i in 0..3 {
+            let ((x, y), (mx, my)) = (origin(&s, i), origin(&moved, i));
+            assert!(near(mx - x, 50.0) && near(my - y, 30.0));
+        }
+        assert_eq!(material_size(&s), material_size(&moved));
         let one = spec(json!({"units": "mm", "width": "400", "height": "700", "gap": "2", "profile_bit": "6"}));
         assert!(near(margin(&one), 6.0));
         assert!(near(material_size(&one).0, 412.0));

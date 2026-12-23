@@ -1,0 +1,37 @@
+{
+  "entry": "cabinet-door",
+  "description": "A design whose job has its corner at 50, 30 and 25 mm material, 400 x 300: the run keeps the corner and the thickness, lays the door out from that corner, grows the material to hold it, and says all three",
+  "design": "design-held-job.sc",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "warnings": [
+          "the design's job has its corner at 1.9685 in, 1.1811 in: the run keeps it and lays the doors out from there",
+          "the design's job has 0.9843 in thick material and the doors are 0.7500 in thick: the run changes neither, so cutting them out stops 0.2343 in above the bottom of it, and they stay joined to it. Make the two the same",
+          "the job's material grows to hold the doors: 15.7480 in x 11.8110 in becomes 20.5000 in x 30.7500 in",
+          "MD_PanelEdgeBit has no cutting data for MDF: G-code export refuses its toolpaths until the Tool Database (Routing tab) has some"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "bbox": {
+            "min": [
+              75.4,
+              55.4,
+              -19.05
+            ],
+            "max": [
+              545.3,
+              785.65,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

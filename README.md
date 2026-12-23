@@ -75,9 +75,14 @@ sketches the model is extruded from are hidden; the toolpaths still use them.
 
 ### The job and the tools
 
-Run also sets the design's routing job's material: the material thickness the door thickness, and
-the material grown to fit the doors laid out with their margin (it's never made smaller), its
-corner at 0, 0. The job's type and units are left as the design holds them.
+A design with no routing job gets one: material as big as the doors laid out with their margin, as
+thick as a door, its corner at 0, 0. A design that has a job keeps it. The doors are laid out from
+its corner, and its material grows only when they don't fit; it is never made smaller. When the
+material is not as thick as the doors, neither is changed and the reply says what that means for
+cutting them out. The job's type and units are left as they are.
+
+The reply also says when the gap between the doors is narrower than the bit that cuts them out,
+which would cut into the next door.
 
 The bits the toolpaths cut with are the design's own routing tools, under names the run owns
 (`MD_ProfileBit`, `MD_PanelPocketBit`, `MD_PanelEdgeBit`, `MD_EdgeBit`, `MD_FluteBit`,
@@ -116,7 +121,7 @@ refused before anything is drawn. With **None**, the tool the run owns is used, 
 | Door Scribe Lines | Fluting, full depth | the scribe lines |
 | Door Inside Edge | Quick Engrave (V-bit on the line) or Chamfer (inside) | the panel frames |
 | Door Outside Edge | Quick Engrave, V-bit | the door outlines |
-| Door Profile | Profile, outside, through | the door outlines, with the form's tabs |
+| Cabinet Door Profile | Profile, outside, through | the door outlines, with the form's tabs |
 
 ### Differences from the gadget
 

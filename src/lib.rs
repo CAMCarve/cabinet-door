@@ -86,7 +86,7 @@ fn remove_stale(list: &Value) -> Result<(), PluginError> {
     let Some(toolpaths) = list["toolpaths"].as_array() else { return Ok(()) };
     for tp in toolpaths {
         let Some(name) = tp["name"].as_str() else { continue };
-        if routing::OURS.contains(&name) {
+        if routing::is_ours(tp) {
             run("routing.toolpath.delete", &json!({ "toolpath": name }))?;
         }
     }
@@ -186,8 +186,8 @@ fn picked_loops(d: &Drawn, holed: bool) -> Result<Vec<Vec<String>>, PluginError>
     Ok(loops)
 }
 
-/// The toolpath phase: the job's material to the doors' bounding box, the bits the run's
-/// toolpaths cut with as the design's tools (added when the design does not have them, edited
+/// The toolpath phase: the job's changes (`job`, a `routing.job_setup` call, when it needs any),
+/// the bits the run's toolpaths cut with as the design's tools (added when the design does not have them, edited
 /// to the form's sizes when it does — the Routing tab's cutting data is left alone), and the
 /// toolpaths written over the drawn sketches — computed all in one wait. A SolidCraft command
 /// that fails ends the whole run (and undoes it), so what could fail is checked first: without
@@ -195,8 +195,7 @@ fn picked_loops(d: &Drawn, holed: bool) -> Result<Vec<Vec<String>>, PluginError>
 /// Returns the toolpath names made.
 fn toolpath_phase(
     tools: &BitPlan,
-    changed: Option<&Material>,
-    spec: &door::Spec,
+    job: Option<&Value>,
     cuts: &[routing::Ask],
     drawn: &HashMap<&'static str, Drawn>,
     warnings: &mut Vec<String>,
@@ -212,14 +211,10 @@ fn toolpath_phase(
         ));
         return Ok(vec![]);
     }
-    // The job's material: the doors laid out with their margin, one door's thickness. The job's
-    // type and units are not given — the design keeps what it holds.
-    // The form's material, when it isn't the job's, goes with it, before the toolpaths read it.
-    let mut job = routing::job_setup(spec);
-    if let Some(to) = changed {
-        job["material_name"] = json!(to.name);
+    // The job, when the doors need it changed, before the toolpaths read it.
+    if let Some(job) = job {
+        run("routing.job_setup", job)?;
     }
-    run("routing.job_setup", &job)?;
     // The bits: the form owns their sizes; what the user set beside them stays.
     for (cmd, params) in &tools.calls {
         run(cmd, params)?;
@@ -267,15 +262,18 @@ fn job_material(form: &Value, list: &Value, toolpaths: bool) -> Result<(Material
     Ok((job, changed))
 }
 
-/// Host calls kept for all but the drawing: the design's routing job (one list, the last run's
-/// toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
+/// Host calls kept for all but the drawing: the design's job and routing (one read each, the last
+/// run's toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
 /// most its six, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
 /// toolpaths (at most its seven), the regenerate, and the job's material, the
 /// database, the starter tools and the closing read of the cutting data.
-const RESERVE: usize = 34;
+const RESERVE: usize = 35;
 
 fn build(p: &Value) -> Result<Value, PluginError> {
-    let spec = door::Spec::from_form(p)?;
+    let mut spec = door::Spec::from_form(p)?;
+    // The design's job, which the doors are laid out on: read before they are.
+    let held = if spec.toolpaths { run("routing.job_setup", &json!({}))? } else { Value::Null };
+    spec.corner = routing::job_corner(&held);
     let plan = door::plan(&spec)?;
     let drawing = draw_calls(&spec, &plan) + if spec.model { model::MAX_CALLS } else { 0 };
     // Leave room for removing the last run's toolpaths and making the toolpaths.
@@ -304,17 +302,30 @@ fn build(p: &Value) -> Result<Value, PluginError> {
     } else {
         BitPlan::default()
     };
+    // The job as the doors need it, and the form's material when it isn't the job's.
+    let mut job_call = if spec.toolpaths { routing::job_setup_call(&spec, &held) } else { None };
+    if let Some(to) = &changed {
+        job_call.get_or_insert_with(|| json!({}))["material_name"] = json!(to.name);
+    }
+    if let Some(cut_out) = cuts.iter().find(|c| c.name == routing::PROFILE) {
+        warnings.extend(routing::job_warnings(&spec, &held));
+        let picked = tools.iter().find(|t| cut_out.params["tool"] == json!(t.name) && t.name != routing::PROFILE_TOOL);
+        let bit = picked.map_or(spec.profile_bit, |t| t.diameter);
+        warnings.extend(routing::gap_warning(spec.gap, bit, spec.count, |v| spec.show(v)));
+    }
     remove_stale(&list)?;
     cleanup()?;
     let drawn = draw(&spec, &plan)?;
     let bodies = if spec.model { build_model(&spec, &plan, &bits, &drawn, &mut warnings)? } else { vec![] };
-    let toolpaths = if spec.toolpaths { toolpath_phase(&owned, changed.as_ref(), &spec, &cuts, &drawn, &mut warnings)? } else { vec![] };
+    let toolpaths = if spec.toolpaths { toolpath_phase(&owned, job_call.as_ref(), &cuts, &drawn, &mut warnings)? } else { vec![] };
     if !toolpaths.is_empty() {
         warnings.extend(BitPlan::lines(&owned.warnings, &used));
     }
     // Said only when the job was changed: a run short of commands skips its toolpaths.
     if let Some(to) = changed.as_ref().filter(|_| !toolpaths.is_empty()) {
-        warnings.extend(materials::change_warning(&job, to, &list, |n| routing::OURS.contains(&n)));
+        warnings.extend(materials::change_warning(&job, to, &list, |n| {
+            list["toolpaths"].as_array().into_iter().flatten().any(|t| t["name"] == n && routing::is_ours(t))
+        }));
     }
     let material = changed.as_ref().filter(|_| !toolpaths.is_empty()).unwrap_or(&job);
     Ok(json!({

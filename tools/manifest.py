@@ -34,7 +34,7 @@ STYLES = ["Shaker", "Cathedral", "Double Cathedral", "Oval", "Arched", "Double A
 choice("style", S, "Door style", "Shaker", [(s, s) for s in STYLES], "The panels' shape. Shaker: square. Cathedral: an arch between shoulders at the top (Double: at the bottom too). Oval: an ellipse. Arched: an arch across the top (Double: and the bottom). Corner Radius: a round notch at each corner", icons="style")
 length("width", S, "Door width", "18 1/2 in", "The finished door's width")
 length("height", S, "Door height", "28 3/4 in", "The finished door's height")
-length("thickness", S, "Door thickness", "3/4 in", "The MDF's thickness: Door Profile cuts through it")
+length("thickness", S, "Door thickness", "3/4 in", "The MDF's thickness: Cabinet Door Profile cuts through it")
 f("count", S, "Doors", "How many doors alike to draw, side by side", type="string", default="1")
 f("per_row", S, "Doors a row", "How many go side by side before a new row starts above", type="string", default="10")
 length("gap", S, "Gap between doors", "1 in", "Space between the doors laid out")
@@ -71,7 +71,7 @@ length("scribe_depth", S, "Scribe depth", "1/8 in", "How deep the scribe lines g
 S = "3D Model"
 f("create_model", S, "Make a 3D model", "Build each door as a solid with every toolpath's cut in it (pocket, panel edge, flutes, scribe lines, inside and outside edges), with the bits they cut with, to see the finished door. The bodies are named MD Door 1, MD Door 2…; running it again replaces them", type="boolean", default=True)
 S = "Toolpaths"
-f("create_toolpaths", S, "Create toolpaths", "Have SolidCraft make the toolpaths over the drawings: Door Panel Pocket, Door Raised Panel Edge, Door Fluting Lines, Door Scribe Lines, Door Inside Edge, Door Outside Edge, then Door Profile cutting each door out, as its own forms would: drawn, timed, and editable from the Routing tab. Run also sets the job's material: the door thickness, and material big enough for the doors. The bits the toolpaths cut with are the design's own tools: added when it does not have them, set to the bits below when it does", type="boolean", default=True)
+f("create_toolpaths", S, "Create toolpaths", "Have SolidCraft make the toolpaths over the drawings: Door Panel Pocket, Door Raised Panel Edge, Door Fluting Lines, Door Scribe Lines, Door Inside Edge, Door Outside Edge, then Cabinet Door Profile cutting each door out, as its own forms would: drawn, timed, and editable from the Routing tab. Run also sets the job's material: the door thickness, and material big enough for the doors. The bits the toolpaths cut with are the design's own tools: added when it does not have them, set to the bits below when it does", type="boolean", default=True)
 def when_none(tool):
     return {"x-solidcraft-visible-when": {"all": [tp, {"field": tool, "eq": "none"}]}}
 # The tool list comes from the dialog hook (reading the design's routing tools), not the
@@ -80,8 +80,8 @@ TOOL_DEF = {"type": "string", "default": "none", "x-solidcraft-choices": "hook"}
 def tool(key, what):
     f(key, S, f"{what} tool", f"{what}'s tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below", **{"$ref": "#/$defs/tool", "x-solidcraft-visible-when": tp})
 f("material", S, "Material", "The material the job is cut from, out of Routing's material database. Starts on the job's; picking another changes the job's, for every toolpath in the design, and the reply names the others it affects. The line under the field says which bits have no cutting data for it: G-code export refuses their toolpaths until the Tool Database has some", **{"$ref": "#/$defs/material", "x-solidcraft-visible-when": tp})
-tool("profile_tool", "Door Profile")
-length("profile_bit", S, "Profile bit diameter", "1/4 in", "Door Profile's end mill", **when_none("profile_tool"))
+tool("profile_tool", "Cabinet Door Profile")
+length("profile_bit", S, "Profile bit diameter", "1/4 in", "Cabinet Door Profile's end mill", **when_none("profile_tool"))
 f("profile_tabs", S, "Tabs", "Tabs holding each door to the sheet (0: none)", type="string", default="0", **{"x-solidcraft-visible-when": tp})
 tool("pocket_tool", "Door Panel Pocket")
 length("pocket_bit", S, "Pocket bit diameter", "1/4 in", "Door Panel Pocket's end mill", **when_none("pocket_tool"))

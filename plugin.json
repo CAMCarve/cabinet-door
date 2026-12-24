@@ -1,7 +1,7 @@
 {
   "id": "cabinet-door",
   "name": "CAMCarve Cabinet Door",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "min_host_version": "0.65.0",
   "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
   "capabilities": [

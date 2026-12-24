@@ -1,6 +1,6 @@
 [package]
 name = "cabinetdoor-plugin"
-version = "0.5.1"
+version = "0.6.0"
 edition = "2024"
 description = "CAMCarve Cabinet Door: one-piece MDF cabinet doors drawn as sketches, with routing toolpaths, for SolidCraft"
 license = "Apache-2.0"

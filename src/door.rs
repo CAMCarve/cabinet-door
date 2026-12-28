@@ -154,7 +154,10 @@ pub struct Spec {
     pub flute_bit: f64,
     pub scribe_bit_type: Bit,
     pub scribe_bit: f64,
-    pub vbit_angle: f64,
+    /// The raised panel, flute and scribe bits' V angles, when each is a V-bit set in the form.
+    pub panel_vbit_angle: f64,
+    pub flute_vbit_angle: f64,
+    pub scribe_vbit_angle: f64,
     /// Each operation's tool — a design tool's name or number ("T5") — or None to cut with the
     /// bit settings above.
     pub tools: Tools,
@@ -270,7 +273,9 @@ impl Spec {
             flute_bit: len("flute_bit", 0.25)?,
             scribe_bit_type: Bit::read(p, "scribe_bit_type", "end_mill", &["ball_nose", "end_mill", "v_bit"])?,
             scribe_bit: len("scribe_bit", 0.125)?,
-            vbit_angle: num(p, "vbit_angle", 90.0)?,
+            panel_vbit_angle: num(p, "panel_vbit_angle", 90.0)?,
+            flute_vbit_angle: num(p, "flute_vbit_angle", 90.0)?,
+            scribe_vbit_angle: num(p, "scribe_vbit_angle", 90.0)?,
             tools: Tools {
                 profile: tool(p, "profile_tool")?,
                 pocket: tool(p, "pocket_tool")?,
@@ -439,7 +444,12 @@ impl Spec {
                     return Err(bad(key, "must be greater than zero"));
                 }
             }
-            for (key, a) in [("edge_angle", self.edge_angle), ("vbit_angle", self.vbit_angle)] {
+            for (key, a) in [
+                ("edge_angle", self.edge_angle),
+                ("panel_vbit_angle", self.panel_vbit_angle),
+                ("flute_vbit_angle", self.flute_vbit_angle),
+                ("scribe_vbit_angle", self.scribe_vbit_angle),
+            ] {
                 if !(a > 0.0 && a < 180.0) {
                     return Err(bad(key, "must be between 0 and 180 degrees"));
                 }
@@ -868,9 +878,39 @@ mod tests {
         // A field naming a section starts a new heading, so naming it on every field repeats it.
         let m: Value = serde_json::from_str(include_str!("../plugin.json")).unwrap();
         let props = m["runtime"]["entries"][0]["input_schema"]["properties"].as_object().unwrap();
-        let mut named: Vec<&str> = props.values().filter_map(|v| v["x-solidcraft-section"].as_str()).collect();
-        named.sort();
-        assert_eq!(named, vec!["3D Model", "Door", "Fluting", "Frame", "Panels", "Scribe Lines", "Toolpaths"]);
+        // serde_json sorts its maps: the form's order is read from the manifest's text, where each
+        // field's key is followed by its object, and a heading is in its section's first field.
+        let text = include_str!("../plugin.json");
+        let start = text.find("\"input_schema\"").unwrap();
+        let mut keys: Vec<(usize, &str)> = props.keys().map(|k| (start + text[start..].find(&format!("\"{k}\": {{")).unwrap(), k.as_str())).collect();
+        keys.sort();
+        let headings: Vec<(usize, &str)> =
+            text.match_indices("\"x-solidcraft-section\": \"").map(|(at, m)| (at, text[at + m.len()..].split('"').next().unwrap())).collect();
+        let named: Vec<&str> = headings.iter().map(|(_, name)| *name).collect();
+        let sections = ["Door", "Doors on the Sheet", "Frame", "Panels", "Edges", "Fluting", "Scribe Lines", "Cut-out", "Output"];
+        assert_eq!(named, sections, "one section per feature of the door, in this order");
+        // Each feature's settings, tool and bit sit in its own section: a field's section is the
+        // last heading before the next field starts.
+        let section_of = |key: &str| {
+            let i = keys.iter().position(|(_, k)| *k == key).unwrap();
+            let end = keys.get(i + 1).map_or(text.len(), |(at, _)| *at);
+            headings.iter().rfind(|(at, _)| *at < end).unwrap().1
+        };
+        for (keys, want) in [
+            (&["units", "style", "thickness"][..], "Door"),
+            (&["count", "gap"][..], "Doors on the Sheet"),
+            (&["stile", "corner_radius", "center_rail"][..], "Frame"),
+            (&["raised", "pocket_tool", "panel_tool", "panel_bit", "panel_vbit_angle"][..], "Panels"),
+            (&["inside_edge", "outside_edge", "edge_tool", "edge_bit", "edge_angle"][..], "Edges"),
+            (&["fluting", "flute_tool", "flute_bit", "flute_vbit_angle"][..], "Fluting"),
+            (&["scribe_lines", "scribe_tool", "scribe_bit", "scribe_vbit_angle"][..], "Scribe Lines"),
+            (&["profile_tool", "profile_bit", "profile_tabs"][..], "Cut-out"),
+            (&["create_model", "create_toolpaths", "material"][..], "Output"),
+        ] {
+            for key in keys {
+                assert_eq!(section_of(key), want, "{key}");
+            }
+        }
         // The style dropdown offers every style.
         let styles: Vec<&str> = props["style"]["oneOf"].as_array().unwrap().iter().map(|o| o["const"].as_str().unwrap()).collect();
         assert_eq!(styles, STYLES);

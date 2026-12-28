@@ -1,0 +1,1 @@
+{"entry":"cabinet-door","description":"A script still sending the 0.7.0 shared vbit_angle is refused: the form has a V-bit angle for each feature now","params":{"vbit_angle":60},"expect":{"error":"invalid_input"}}

@@ -198,10 +198,10 @@ pub fn bits(s: &Spec, tools: &[DesignTool]) -> Result<Bits, PluginError> {
     let flute = pick(&t.flute, "flute_tool", FLUTERS, "Door Fluting Lines")?;
     let scribe = pick(&t.scribe, "scribe_tool", FLUTERS, "Door Scribe Lines")?;
     Ok(Bits {
-        panel: cutter(panel, s.panel_bit_type, s.panel_bit, s.vbit_angle),
+        panel: cutter(panel, s.panel_bit_type, s.panel_bit, s.panel_vbit_angle),
         edge: cutter(edge, Bit::V, s.edge_bit, s.edge_angle),
-        flute: cutter(flute, s.flute_bit_type, s.flute_bit, s.vbit_angle),
-        scribe: cutter(scribe, s.scribe_bit_type, s.scribe_bit, s.vbit_angle),
+        flute: cutter(flute, s.flute_bit_type, s.flute_bit, s.flute_vbit_angle),
+        scribe: cutter(scribe, s.scribe_bit_type, s.scribe_bit, s.scribe_vbit_angle),
     })
 }
 
@@ -215,8 +215,12 @@ pub struct OwnedTool {
     pub angle_deg: Option<f64>,
 }
 
-/// The tools the run owns: one per Tool field set to None, at the form's bit.
+/// The tools the run owns: one per Tool field set to None, at the form's bit, for each feature
+/// that cuts. A feature turned off hides its bit fields, so the run has only their defaults: its
+/// bit in the design is left as it is.
 pub fn owned_tools(s: &Spec) -> Vec<OwnedTool> {
+    use crate::door::{Edge, Fluting, Scribe};
+    let edges = s.inside_edge != Edge::Off || (s.outside_edge == Edge::On && s.outside_depth > 0.0);
     let t = &s.tools;
     let bit =
         |kind: Bit, dia: f64, angle: f64| OwnedTool { name: "", kind: kind.word(), diameter: dia, angle_deg: (kind == Bit::V).then_some(angle) };
@@ -227,17 +231,17 @@ pub fn owned_tools(s: &Spec) -> Vec<OwnedTool> {
     if t.pocket.is_none() {
         out.push(OwnedTool { name: POCKET_TOOL, ..bit(Bit::EndMill, s.pocket_bit, 90.0) });
     }
-    if t.panel.is_none() {
-        out.push(OwnedTool { name: PANEL_TOOL, ..bit(s.panel_bit_type, s.panel_bit, s.vbit_angle) });
+    if t.panel.is_none() && s.raised {
+        out.push(OwnedTool { name: PANEL_TOOL, ..bit(s.panel_bit_type, s.panel_bit, s.panel_vbit_angle) });
     }
-    if t.edge.is_none() {
+    if t.edge.is_none() && edges {
         out.push(OwnedTool { name: EDGE_TOOL, ..bit(Bit::V, s.edge_bit, s.edge_angle) });
     }
-    if t.flute.is_none() {
-        out.push(OwnedTool { name: FLUTE_TOOL, ..bit(s.flute_bit_type, s.flute_bit, s.vbit_angle) });
+    if t.flute.is_none() && s.fluting != Fluting::None {
+        out.push(OwnedTool { name: FLUTE_TOOL, ..bit(s.flute_bit_type, s.flute_bit, s.flute_vbit_angle) });
     }
-    if t.scribe.is_none() {
-        out.push(OwnedTool { name: SCRIBE_TOOL, ..bit(s.scribe_bit_type, s.scribe_bit, s.vbit_angle) });
+    if t.scribe.is_none() && s.scribe != Scribe::None {
+        out.push(OwnedTool { name: SCRIBE_TOOL, ..bit(s.scribe_bit_type, s.scribe_bit, s.scribe_vbit_angle) });
     }
     out
 }
@@ -613,7 +617,7 @@ mod tests {
 
     #[test]
     fn the_owned_tools_are_the_forms_bits() {
-        let s = Spec::from_form(&json!({"units": "mm", "profile_bit": "6", "pocket_bit": "8", "panel_bit_type": "v_bit", "panel_bit": "12", "vbit_angle": "60", "edge_bit": "10", "edge_angle": "75", "scribe_bit_type": "ball_nose", "scribe_bit": "3"})).unwrap();
+        let s = Spec::from_form(&json!({"units": "mm", "profile_bit": "6", "pocket_bit": "8", "panel_bit_type": "v_bit", "panel_bit": "12", "panel_vbit_angle": "60", "edge_bit": "10", "edge_angle": "75", "fluting": "Vertical", "flute_bit_type": "v_bit", "flute_bit": "6", "flute_vbit_angle": "30", "scribe_lines": "Full", "scribe_bit_type": "v_bit", "scribe_bit": "3", "scribe_vbit_angle": "45"})).unwrap();
         let t = owned_tools(&s);
         let names: Vec<&str> = t.iter().map(|t| t.name).collect();
         assert_eq!(names, vec![PROFILE_TOOL, POCKET_TOOL, PANEL_TOOL, EDGE_TOOL, FLUTE_TOOL, SCRIBE_TOOL], "every field is None: all six are owned");
@@ -621,7 +625,12 @@ mod tests {
         assert_eq!((t[1].kind, t[1].diameter), ("end_mill", 8.0));
         assert_eq!((t[2].kind, t[2].diameter, t[2].angle_deg), ("v_bit", 12.0, Some(60.0)), "a V-bit's angle is the form's");
         assert_eq!((t[3].kind, t[3].diameter, t[3].angle_deg), ("v_bit", 10.0, Some(75.0)));
-        assert_eq!((t[5].kind, t[5].diameter), ("ball_nose", 3.0));
+        assert_eq!((t[4].kind, t[4].diameter, t[4].angle_deg), ("v_bit", 6.0, Some(30.0)), "each feature's V-bit has its own angle");
+        assert_eq!((t[5].kind, t[5].diameter, t[5].angle_deg), ("v_bit", 3.0, Some(45.0)));
+        // A feature that doesn't cut owns no bit: its hidden fields would only reset the design's.
+        let off = Spec::from_form(&json!({"raised": false, "inside_edge": "off", "outside_edge": "off"})).unwrap();
+        let names: Vec<&str> = owned_tools(&off).iter().map(|t| t.name).collect();
+        assert_eq!(names, vec![PROFILE_TOOL, POCKET_TOOL], "flat panels, no edges, no flutes, no scribe lines");
         // A picked field owns no tool for it.
         let picked = Spec::from_form(&json!({"pocket_tool": "T2"})).unwrap();
         assert!(!owned_tools(&picked).iter().any(|t| t.name == POCKET_TOOL));

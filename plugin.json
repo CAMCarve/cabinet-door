@@ -6,7 +6,8 @@
   "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
   "capabilities": [
     "commands@0.2",
-    "dialog@0.1"
+    "dialog@0.1",
+    "storage@0.1"
   ],
   "$defs": {
     "tool": {
@@ -22,6 +23,7 @@
   },
   "runtime": {
     "module": "cabinetdoor.wasm",
+    "data_format": 1,
     "commands": [
       "document.inspect",
       "routing.job_setup",
@@ -46,6 +48,8 @@
       "sketch.line",
       "solid.chamfer",
       "solid.extrude",
+      "storage.get",
+      "storage.set",
       "timeline.delete"
     ],
     "limits": {

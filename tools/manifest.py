@@ -102,11 +102,13 @@ f("vbit_angle", S, "Flute, scribe and panel V-bit angle", "The included angle of
 man = {
  "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.6.0", "min_host_version": "0.65.0",
  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
- "capabilities": ["commands@0.2", "dialog@0.1"],
+ "capabilities": ["commands@0.2", "dialog@0.1", "storage@0.1"],
  "$defs": {"tool": TOOL_DEF, "material": {"type": "string", "default": "job", "x-solidcraft-choices": "hook"}},
  "runtime": {
   "module": "cabinetdoor.wasm",
-  "commands": sorted(["document.inspect", "routing.job_setup", "routing.library.list", "routing.list", "routing.material.list", "routing.tool.add", "routing.tool.delete", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "solid.extrude", "timeline.delete"]),
+  # The design keeps its last door's form (src/memory.rs): {"form": {field: value}}.
+  "data_format": 1,
+  "commands": sorted(["document.inspect", "routing.job_setup", "routing.library.list", "routing.list", "routing.material.list", "routing.tool.add", "routing.tool.delete", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "storage.get", "storage.set", "solid.extrude", "timeline.delete"]),
   "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 30000},
   "entries": [{
    "name": "cabinet-door", "kind": "command", "effect": "edit", "dialog_hook": True,
@@ -119,3 +121,17 @@ json.dump(man, open(sys.argv[1], "w"), indent=2, ensure_ascii=False); open(sys.a
 defaults = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "defaults.json")
 json.dump({k: p["default"] for k, p in props.items() if "default" in p}, open(defaults, "w"), separators=(",", ":"), ensure_ascii=False)
 open(defaults, "a").write("\n")
+# What the hook checks a saved door against (src/memory.rs): each field's type and fixed choices.
+def field_of(p):
+    if "$ref" in p:
+        return {"hook": True}
+    out = {"type": p["type"]}
+    if "oneOf" in p:
+        out["choices"] = [c["const"] for c in p["oneOf"]]
+    d = p.get("default")
+    if isinstance(d, str) and any(d.strip().endswith(u) for u in (" in", " mm", '"')):
+        out["length"] = True
+    return out
+fields = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "fields.json")
+json.dump({k: field_of(p) for k, p in props.items()}, open(fields, "w"), separators=(",", ":"), ensure_ascii=False)
+open(fields, "a").write("\n")

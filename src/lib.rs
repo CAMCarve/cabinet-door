@@ -17,6 +17,7 @@ use std::collections::HashMap;
 mod door;
 mod form;
 mod materials;
+mod memory;
 mod model;
 mod own_bits;
 mod routing;
@@ -201,10 +202,10 @@ fn toolpath_phase(
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, PluginError> {
     // What the phase costs: the job setup, the tools, the
-    // sketch reads the ring and field picks take, the toolpath creates, the regenerate, and the closing read of
-    // their cutting data.
+    // sketch reads the ring and field picks take, the toolpath creates, the regenerate, the closing read of
+    // their cutting data, and the saving of the form after them.
     let inspects = cuts.iter().filter(|c| matches!(c.pick, Pick::Rings | Pick::Fields)).count();
-    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 2;
+    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 3;
     if CALLS.get() + needed > CALL_BUDGET {
         warnings.push(format!(
             "the toolpaths need {needed} more host commands than this run's budget has left: they were skipped (the doors are drawn); build fewer doors at a time"
@@ -266,8 +267,8 @@ fn job_material(form: &Value, list: &Value, toolpaths: bool) -> Result<(Material
 /// run's toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
 /// most its six, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
 /// toolpaths (at most its seven), the regenerate, and the job's material, the
-/// database, the starter tools and the closing read of the cutting data.
-const RESERVE: usize = 35;
+/// database, the starter tools, the closing read of the cutting data and the saving of the form.
+const RESERVE: usize = 36;
 
 fn build(p: &Value) -> Result<Value, PluginError> {
     let mut spec = door::Spec::from_form(p)?;
@@ -375,6 +376,14 @@ fn build_model(
     Ok(model::body_names(plan.outlines.len()))
 }
 
+/// Saves the form's values in the design, for the form to open on next time; a run that fails
+/// saves nothing. A refused save leaves the doors as made and says so.
+fn remember(p: &Value, reply: &mut Value) {
+    if let Err(e) = run("storage.set", &json!({ "document": memory::to_save(p, &memory::fields()) })) {
+        memory::refused(reply, &memory::reason(&e));
+    }
+}
+
 impl exports::craft::plugin::entry::Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let p: Value =
@@ -383,7 +392,10 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             return Err(bad("params", "must be a JSON object"));
         }
         match entry.as_str() {
-            "cabinet-door" => build(&p).map(|v| v.to_string()),
+            "cabinet-door" => build(&p).map(|mut v| {
+                remember(&p, &mut v);
+                v.to_string()
+            }),
             other => Err(PluginError::Unsupported(format!("unknown entry {other}"))),
         }
     }
@@ -420,6 +432,13 @@ impl exports::craft::plugin::dialog_provider::Guest for Plugin {
             let used: Vec<String> = cuts.iter().filter_map(|c| c.params["tool"].as_str().map(String::from)).collect();
             let lacking = own_bits::plan_bits(&own, &list, &library, &material, machine).lacking_of(used, &own, &list, &material, machine);
             out.insert("material".into(), materials::field(&job, &material, &lacking, &database));
+        }
+        // The design's last door, as far as it still fits the fields.
+        if let Ok(stored) = run("storage.get", &json!({}))
+            && let Some(saved) = memory::saved(&stored)
+        {
+            let suggested = memory::suggestions(saved, &values, &memory::fields(), &out);
+            memory::suggest(&mut out, suggested);
         }
         Ok(Value::Object(out).to_string())
     }

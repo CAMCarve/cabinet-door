@@ -1,0 +1,39 @@
+{
+  "entry": "cabinet-door",
+  "description": "A design whose last door had Outside edge off, 400 × 500 mm with the width typed in mm without a unit: run with nothing given, the door is made again as it was, the same size, without the outside V-bit",
+  "design": "design-last-door.sc",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "doors": 1,
+        "style": "Shaker",
+        "toolpaths": [
+          "Door Panel Pocket",
+          "Door Raised Panel Edge",
+          "Door Inside Edge",
+          "Cabinet Door Profile"
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "bbox": {
+            "min": [
+              25.4,
+              25.4,
+              -19.05
+            ],
+            "max": [
+              425.4,
+              525.4,
+              0.0
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

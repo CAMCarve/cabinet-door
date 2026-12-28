@@ -32,15 +32,21 @@ Click **Cabinet Door**. Every size takes the form's units (inches by default, as
 the gadget's), a fraction (`3/4`, `1 1/2`) or its own unit (`19 mm`, `3/4 in`); a written unit
 always wins.
 
+The form has a section for each feature of the door: its settings, then the tool and bit that
+cut it. The tool rows show while **Create toolpaths** (in Output) is on, and a feature turned off
+(Fluting or Scribe lines None, an edge Off, flat panels) hides the rest of its section.
+
 | Section | Fields |
 |---|---|
-| Door | Units, style, width, height, thickness, number of doors, doors a row, gap |
+| Door | Units, style, width, height, thickness |
+| Doors on the Sheet | Number of doors, doors a row, gap |
 | Frame | Stile width, top and bottom rails, panel rows and columns (1 to 6), centre rail width; the top rail at the arch's ends (arched styles), the shoulder width (Cathedral styles), the corner radius (Corner Radius) |
-| Panels | Raised panels, panel edge width, pocket depth, inside edge (V-bit on the line, chamfer inside, off) and its depth, outside edge and its depth |
-| Fluting | None, vertical, horizontal or crossing; spacing, depth, inset on flat panels |
-| Scribe Lines | None, full height, or across the rails; depth |
-| 3D Model | Make a 3D model |
-| Toolpaths | Create toolpaths, the job's material, and each operation's tool: one from the design's routing tools, by name and size, or None and the bit's type, diameter and V angle |
+| Panels | Raised panels, panel edge width, pocket depth; the pocket's tool or bit; the raised panel edge's tool or bit type, diameter and V angle |
+| Edges | Inside edge (V-bit on the line, chamfer inside, off) and its depth, outside edge (V-bit on the line, off) and its depth; their shared V-bit's tool or diameter and angle |
+| Fluting | None, vertical, horizontal or crossing; spacing, depth, inset on flat panels; the flutes' tool or bit type, diameter and V angle |
+| Scribe Lines | None, full height, or across the rails; depth; the scribe lines' tool or bit type, diameter and V angle |
+| Cut-out | Cabinet Door Profile's tool or bit diameter, and tabs |
+| Output | Make a 3D model, create toolpaths, the job's material |
 
 It draws, each a sketch:
 
@@ -66,7 +72,12 @@ a new design starts on the defaults. **Restore defaults** in the form clears you
 on the design's last door again.
 
 A script, an agent or `plugin.run` that leaves a field out gets that saved setting too, as it
-would get the default in a design with no door.
+would get the default in a design with no door. A setting its feature hid (a flute spacing while
+Fluting is None) keeps its saved value, so turning the feature back on brings it back.
+
+Up to 0.7.0, one **V-bit angle** served the raised panel, flute and scribe bits; now each feature
+has its own. A door saved by 0.7.0 fills all three from its one angle. A script that still sends
+`vbit_angle` is refused: send `panel_vbit_angle`, `flute_vbit_angle` or `scribe_vbit_angle`.
 
 ### 3D model
 

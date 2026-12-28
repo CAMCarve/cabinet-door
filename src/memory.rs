@@ -29,16 +29,32 @@ pub fn fields() -> Map<String, Value> {
     serde_json::from_str(FIELDS).unwrap_or_default()
 }
 
-/// What `storage.set` keeps of a run's values: the form's own fields, as they were run.
-pub fn to_save(values: &Value, fields: &Map<String, Value>) -> Value {
-    let form: Map<String, Value> = values
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter(|(k, v)| fields.contains_key(*k) && !NOT_SAVED.contains(&k.as_str()) && !v.is_null())
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
+/// What `storage.set` keeps of a run's values: the form's own fields, as they were run. A field
+/// the run did not have (its feature was off, so SolidCraft left it out) keeps the value the
+/// design's last door had, so turning the feature back on brings back its settings.
+pub fn to_save(values: &Value, before: Option<&Map<String, Value>>, fields: &Map<String, Value>) -> Value {
+    let keep = |k: &String, v: &Value| fields.contains_key(k) && !NOT_SAVED.contains(&k.as_str()) && !v.is_null();
+    let mut form: Map<String, Value> = before.into_iter().flatten().filter(|(k, v)| keep(k, v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    for (k, v) in values.as_object().into_iter().flatten().filter(|(k, v)| keep(k, v)) {
+        form.insert(k.clone(), v.clone());
+    }
     json!({ FORM: form })
+}
+
+/// Fields that replaced an older one: a door saved by an older release fills each from the old.
+const RENAMED: &[(&str, &str)] = &[("panel_vbit_angle", "vbit_angle"), ("flute_vbit_angle", "vbit_angle"), ("scribe_vbit_angle", "vbit_angle")];
+
+/// The saved door with its older fields read as the ones that replaced them.
+fn upgraded(saved: &Map<String, Value>) -> Map<String, Value> {
+    let mut out = saved.clone();
+    for (new, old) in RENAMED {
+        if let Some(v) = saved.get(*old)
+            && !saved.contains_key(*new)
+        {
+            out.insert((*new).into(), v.clone());
+        }
+    }
+    out
 }
 
 /// The saved form in a `storage.get` reply; none when the design keeps no door.
@@ -89,7 +105,7 @@ pub fn suggestions(saved: &Map<String, Value>, values: &Value, fields: &Map<Stri
     let units = |v: &Value| if v.as_str() == Some("mm") { "mm" } else { "in" };
     let (then, now) = (units(saved.get("units").unwrap_or(&Value::Null)), units(&values["units"]));
     let mut out = Map::new();
-    for (key, v) in saved {
+    for (key, v) in &upgraded(saved) {
         let Some(field) = fields.get(key) else { continue };
         if NOT_SAVED.contains(&key.as_str()) {
             continue;
@@ -162,8 +178,34 @@ mod tests {
     /// A run's values are saved as they were run, the form's fields only, without the material.
     #[test]
     fn a_run_saves_its_form_without_the_material() {
-        let saved = to_save(&json!({"style": "Shaker", "width": "500", "units": "mm", "material": "MDF", "not_a_field": 1, "gap": null}), &fields());
+        let saved =
+            to_save(&json!({"style": "Shaker", "width": "500", "units": "mm", "material": "MDF", "not_a_field": 1, "gap": null}), None, &fields());
         assert_eq!(saved, json!({"form": {"style": "Shaker", "width": "500", "units": "mm"}}));
+    }
+
+    /// A field the run left out (its feature off hid it) keeps the last door's value; one the run
+    /// had is saved as run.
+    #[test]
+    fn a_hidden_field_keeps_the_last_doors_value() {
+        let before = map(json!({"fluting": "Vertical", "flute_spacing": "3 in", "width": "20 in", "vbit_angle": 60}));
+        let saved = to_save(&json!({"fluting": "None", "width": "22 in"}), Some(&before), &fields());
+        assert_eq!(
+            saved,
+            json!({"form": {"fluting": "None", "flute_spacing": "3 in", "width": "22 in"}}),
+            "a field the form no longer has is dropped"
+        );
+    }
+
+    /// A door saved by 0.7.0 had one V-bit angle for the panel, flute and scribe bits: it fills all
+    /// three of today's, unless the door already has its own.
+    #[test]
+    fn the_old_shared_v_bit_angle_fills_the_three() {
+        let values = json!({"units": "in"});
+        let old = map(json!({"vbit_angle": 60}));
+        let s = suggestions(&old, &values, &fields(), &Map::new());
+        assert_eq!(Value::Object(s), json!({"panel_vbit_angle": 60, "flute_vbit_angle": 60, "scribe_vbit_angle": 60}));
+        let newer = map(json!({"vbit_angle": 60, "flute_vbit_angle": 30}));
+        assert_eq!(suggestions(&newer, &values, &fields(), &Map::new())["flute_vbit_angle"], 30);
     }
 
     /// The saved form is read from the reply's document; a design with none has nothing to suggest.

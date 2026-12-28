@@ -203,9 +203,9 @@ fn toolpath_phase(
 ) -> Result<Vec<String>, PluginError> {
     // What the phase costs: the job setup, the tools, the
     // sketch reads the ring and field picks take, the toolpath creates, the regenerate, the closing read of
-    // their cutting data, and the saving of the form after them.
+    // their cutting data, and the saving of the form after them (its last door read, then written).
     let inspects = cuts.iter().filter(|c| matches!(c.pick, Pick::Rings | Pick::Fields)).count();
-    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 3;
+    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 4;
     if CALLS.get() + needed > CALL_BUDGET {
         warnings.push(format!(
             "the toolpaths need {needed} more host commands than this run's budget has left: they were skipped (the doors are drawn); build fewer doors at a time"
@@ -267,8 +267,8 @@ fn job_material(form: &Value, list: &Value, toolpaths: bool) -> Result<(Material
 /// run's toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
 /// most its six, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
 /// toolpaths (at most its seven), the regenerate, and the job's material, the
-/// database, the starter tools, the closing read of the cutting data and the saving of the form.
-const RESERVE: usize = 36;
+/// database, the starter tools, the closing read of the cutting data and the saving of the form (a read and a write).
+const RESERVE: usize = 37;
 
 fn build(p: &Value) -> Result<Value, PluginError> {
     let mut spec = door::Spec::from_form(p)?;
@@ -379,7 +379,10 @@ fn build_model(
 /// Saves the form's values in the design, for the form to open on next time; a run that fails
 /// saves nothing. A refused save leaves the doors as made and says so.
 fn remember(p: &Value, reply: &mut Value) {
-    if let Err(e) = run("storage.set", &json!({ "document": memory::to_save(p, &memory::fields()) })) {
+    // A field its feature hid was left out of the run: the door saved before keeps its value.
+    let stored = run("storage.get", &json!({})).unwrap_or(Value::Null);
+    let form = memory::to_save(p, memory::saved(&stored), &memory::fields());
+    if let Err(e) = run("storage.set", &json!({ "document": form })) {
         memory::refused(reply, &memory::reason(&e));
     }
 }

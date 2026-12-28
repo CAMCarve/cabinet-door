@@ -39,8 +39,6 @@ fn machine_of(list: &Value) -> &str {
 /// The manifest, for the dialog's length defaults.
 /// Each dialog field's default, written with the manifest by tools/manifest.py.
 const DEFAULTS: &str = include_str!("defaults.json");
-/// The manifest, for the form's fields: what a run saves and the hook checks saved values against.
-const MANIFEST: &str = include_str!("../plugin.json");
 
 fn bad(field: &str, reason: impl Into<String>) -> PluginError {
     PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.into() })
@@ -204,10 +202,10 @@ fn toolpath_phase(
     warnings: &mut Vec<String>,
 ) -> Result<Vec<String>, PluginError> {
     // What the phase costs: the job setup, the tools, the
-    // sketch reads the ring and field picks take, the toolpath creates, the regenerate, and the closing read of
-    // their cutting data.
+    // sketch reads the ring and field picks take, the toolpath creates, the regenerate, the closing read of
+    // their cutting data, and the saving of the form after them.
     let inspects = cuts.iter().filter(|c| matches!(c.pick, Pick::Rings | Pick::Fields)).count();
-    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 2;
+    let needed = 1 + tools.calls.len() + inspects + cuts.len() + 3;
     if CALLS.get() + needed > CALL_BUDGET {
         warnings.push(format!(
             "the toolpaths need {needed} more host commands than this run's budget has left: they were skipped (the doors are drawn); build fewer doors at a time"
@@ -381,15 +379,8 @@ fn build_model(
 /// Saves the form's values in the design, for the form to open on next time; a run that fails
 /// saves nothing. A refused save leaves the doors as made and says so.
 fn remember(p: &Value, reply: &mut Value) {
-    let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or_default();
-    if let Err(e) = run("storage.set", &json!({ "document": memory::to_save(p, &manifest) })) {
-        let why = match e {
-            PluginError::CommandFailed(f) => f.reason,
-            other => format!("{other:?}"),
-        };
-        if let Some(w) = reply["warnings"].as_array_mut() {
-            w.push(json!(format!("the form's values were not kept in the design ({why}): the form opens on its defaults next time")));
-        }
+    if let Err(e) = run("storage.set", &json!({ "document": memory::to_save(p, &memory::fields()) })) {
+        memory::refused(reply, &memory::reason(&e));
     }
 }
 
@@ -446,8 +437,7 @@ impl exports::craft::plugin::dialog_provider::Guest for Plugin {
         if let Ok(stored) = run("storage.get", &json!({}))
             && let Some(saved) = memory::saved(&stored)
         {
-            let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or_default();
-            let suggested = memory::suggestions(saved, &values, &manifest, &out);
+            let suggested = memory::suggestions(saved, &values, &memory::fields(), &out);
             memory::suggest(&mut out, suggested);
         }
         Ok(Value::Object(out).to_string())

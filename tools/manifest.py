@@ -121,3 +121,17 @@ json.dump(man, open(sys.argv[1], "w"), indent=2, ensure_ascii=False); open(sys.a
 defaults = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "defaults.json")
 json.dump({k: p["default"] for k, p in props.items() if "default" in p}, open(defaults, "w"), separators=(",", ":"), ensure_ascii=False)
 open(defaults, "a").write("\n")
+# What the hook checks a saved door against (src/memory.rs): each field's type and fixed choices.
+def field_of(p):
+    if "$ref" in p:
+        return {"hook": True}
+    out = {"type": p["type"]}
+    if "oneOf" in p:
+        out["choices"] = [c["const"] for c in p["oneOf"]]
+    d = p.get("default")
+    if isinstance(d, str) and any(d.strip().endswith(u) for u in (" in", " mm", '"')):
+        out["length"] = True
+    return out
+fields = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "fields.json")
+json.dump({k: field_of(p) for k, p in props.items()}, open(fields, "w"), separators=(",", ":"), ensure_ascii=False)
+open(fields, "a").write("\n")

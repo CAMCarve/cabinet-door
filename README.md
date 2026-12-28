@@ -33,8 +33,11 @@ the gadget's), a fraction (`3/4`, `1 1/2`) or its own unit (`19 mm`, `3/4 in`); 
 always wins.
 
 The form has a section for each feature of the door: its settings, then the tool and bit that
-cut it. The tool rows show while **Create toolpaths** (in Output) is on, and a feature turned off
-(Fluting or Scribe lines None, an edge Off, flat panels) hides the rest of its section.
+cut it. The tool rows show while **Create toolpaths** (in Output) is on. A feature turned off
+hides the settings that do nothing without it: Fluting or Scribe lines None hides the rest of its
+section, an edge Off hides its depth (the shared V-bit hides once both edges are off), and flat
+panels hide the panel edge width and the raised panel edge's tool and bit. A feature that doesn't
+cut leaves its bit in the design as it is.
 
 | Section | Fields |
 |---|---|

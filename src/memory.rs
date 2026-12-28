@@ -34,7 +34,8 @@ pub fn fields() -> Map<String, Value> {
 /// design's last door had, so turning the feature back on brings back its settings.
 pub fn to_save(values: &Value, before: Option<&Map<String, Value>>, fields: &Map<String, Value>) -> Value {
     let keep = |k: &String, v: &Value| fields.contains_key(k) && !NOT_SAVED.contains(&k.as_str()) && !v.is_null();
-    let mut form: Map<String, Value> = before.into_iter().flatten().filter(|(k, v)| keep(k, v)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let before = before.map(upgraded);
+    let mut form: Map<String, Value> = before.iter().flatten().filter(|(k, v)| keep(k, v)).map(|(k, v)| (k.clone(), v.clone())).collect();
     for (k, v) in values.as_object().into_iter().flatten().filter(|(k, v)| keep(k, v)) {
         form.insert(k.clone(), v.clone());
     }
@@ -191,8 +192,8 @@ mod tests {
         let saved = to_save(&json!({"fluting": "None", "width": "22 in"}), Some(&before), &fields());
         assert_eq!(
             saved,
-            json!({"form": {"fluting": "None", "flute_spacing": "3 in", "width": "22 in"}}),
-            "a field the form no longer has is dropped"
+            json!({"form": {"fluting": "None", "flute_spacing": "3 in", "width": "22 in", "panel_vbit_angle": 60, "flute_vbit_angle": 60, "scribe_vbit_angle": 60}}),
+            "the old shared angle is kept as the three, and the field the form no longer has is dropped"
         );
     }
 

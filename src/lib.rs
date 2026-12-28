@@ -17,6 +17,7 @@ use std::collections::HashMap;
 mod door;
 mod form;
 mod materials;
+mod memory;
 mod model;
 mod own_bits;
 mod routing;
@@ -38,6 +39,8 @@ fn machine_of(list: &Value) -> &str {
 /// The manifest, for the dialog's length defaults.
 /// Each dialog field's default, written with the manifest by tools/manifest.py.
 const DEFAULTS: &str = include_str!("defaults.json");
+/// The manifest, for the form's fields: what a run saves and the hook checks saved values against.
+const MANIFEST: &str = include_str!("../plugin.json");
 
 fn bad(field: &str, reason: impl Into<String>) -> PluginError {
     PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.into() })
@@ -266,8 +269,8 @@ fn job_material(form: &Value, list: &Value, toolpaths: bool) -> Result<(Material
 /// run's toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
 /// most its six, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
 /// toolpaths (at most its seven), the regenerate, and the job's material, the
-/// database, the starter tools and the closing read of the cutting data.
-const RESERVE: usize = 35;
+/// database, the starter tools, the closing read of the cutting data and the saving of the form.
+const RESERVE: usize = 36;
 
 fn build(p: &Value) -> Result<Value, PluginError> {
     let mut spec = door::Spec::from_form(p)?;
@@ -375,6 +378,21 @@ fn build_model(
     Ok(model::body_names(plan.outlines.len()))
 }
 
+/// Saves the form's values in the design, for the form to open on next time; a run that fails
+/// saves nothing. A refused save leaves the doors as made and says so.
+fn remember(p: &Value, reply: &mut Value) {
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or_default();
+    if let Err(e) = run("storage.set", &json!({ "document": memory::to_save(p, &manifest) })) {
+        let why = match e {
+            PluginError::CommandFailed(f) => f.reason,
+            other => format!("{other:?}"),
+        };
+        if let Some(w) = reply["warnings"].as_array_mut() {
+            w.push(json!(format!("the form's values were not kept in the design ({why}): the form opens on its defaults next time")));
+        }
+    }
+}
+
 impl exports::craft::plugin::entry::Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let p: Value =
@@ -383,7 +401,10 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             return Err(bad("params", "must be a JSON object"));
         }
         match entry.as_str() {
-            "cabinet-door" => build(&p).map(|v| v.to_string()),
+            "cabinet-door" => build(&p).map(|mut v| {
+                remember(&p, &mut v);
+                v.to_string()
+            }),
             other => Err(PluginError::Unsupported(format!("unknown entry {other}"))),
         }
     }
@@ -420,6 +441,14 @@ impl exports::craft::plugin::dialog_provider::Guest for Plugin {
             let used: Vec<String> = cuts.iter().filter_map(|c| c.params["tool"].as_str().map(String::from)).collect();
             let lacking = own_bits::plan_bits(&own, &list, &library, &material, machine).lacking_of(used, &own, &list, &material, machine);
             out.insert("material".into(), materials::field(&job, &material, &lacking, &database));
+        }
+        // The design's last door, as far as it still fits the fields.
+        if let Ok(stored) = run("storage.get", &json!({}))
+            && let Some(saved) = memory::saved(&stored)
+        {
+            let manifest: Value = serde_json::from_str(MANIFEST).unwrap_or_default();
+            let suggested = memory::suggestions(saved, &values, &manifest, &out);
+            memory::suggest(&mut out, suggested);
         }
         Ok(Value::Object(out).to_string())
     }

@@ -102,11 +102,13 @@ f("vbit_angle", S, "Flute, scribe and panel V-bit angle", "The included angle of
 man = {
  "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.6.0", "min_host_version": "0.65.0",
  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
- "capabilities": ["commands@0.2", "dialog@0.1"],
+ "capabilities": ["commands@0.2", "dialog@0.1", "storage@0.1"],
  "$defs": {"tool": TOOL_DEF, "material": {"type": "string", "default": "job", "x-solidcraft-choices": "hook"}},
  "runtime": {
   "module": "cabinetdoor.wasm",
-  "commands": sorted(["document.inspect", "routing.job_setup", "routing.library.list", "routing.list", "routing.material.list", "routing.tool.add", "routing.tool.delete", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "solid.extrude", "timeline.delete"]),
+  # The design keeps its last door's form (src/memory.rs): {"form": {field: value}}.
+  "data_format": 1,
+  "commands": sorted(["document.inspect", "routing.job_setup", "routing.library.list", "routing.list", "routing.material.list", "routing.tool.add", "routing.tool.delete", "routing.tool.edit", "routing.toolpath.chamfer", "routing.toolpath.delete", "routing.toolpath.fluting", "routing.toolpath.pocket", "routing.toolpath.profile", "routing.toolpath.quick_engrave", "routing.toolpath.regenerate", "sketch.arc.three_point", "sketch.conic", "sketch.create", "sketch.finish", "sketch.inspect", "sketch.line", "solid.chamfer", "storage.get", "storage.set", "solid.extrude", "timeline.delete"]),
   "limits": {"fuel": 100000000000, "memory_mib": 128, "deadline_ms": 30000},
   "entries": [{
    "name": "cabinet-door", "kind": "command", "effect": "edit", "dialog_hook": True,

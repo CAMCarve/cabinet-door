@@ -1,0 +1,15 @@
+{
+  "entry": "cabinet-door",
+  "description": "The same design with one setting changed: the given value wins over the saved one, and the door is made again with the outside V-bit",
+  "design": "design-last-door.sc",
+  "params": {"outside_edge": "on"},
+  "expect": {
+    "reply": {
+      "result": {
+        "doors": 1,
+        "style": "Shaker",
+        "toolpaths": ["Door Panel Pocket", "Door Raised Panel Edge", "Door Inside Edge", "Door Outside Edge", "Cabinet Door Profile"]
+      }
+    }
+  }
+}

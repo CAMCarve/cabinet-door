@@ -1,0 +1,15 @@
+{
+  "entry": "cabinet-door",
+  "description": "A design whose last door had Outside edge off: run with nothing given, the door is made again as it was, without the outside V-bit",
+  "design": "design-last-door.sc",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "doors": 1,
+        "style": "Shaker",
+        "toolpaths": ["Door Panel Pocket", "Door Raised Panel Edge", "Door Inside Edge", "Cabinet Door Profile"]
+      }
+    }
+  }
+}

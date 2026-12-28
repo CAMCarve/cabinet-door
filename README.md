@@ -55,6 +55,19 @@ It draws, each a sketch:
 The doors sit a margin in from the material's corner: the gap between doors, or the profile bit's
 width if that's more. Running it again deletes the last run's `MD_` sketches and toolpaths first.
 
+### Changing a door
+
+The design keeps its last door. Click **Cabinet Door** again and the form opens on the settings
+the last run used in this design. Change what you need and run it: the old door is replaced with
+the new one. A setting that no longer fits is left at its default: a choice this version doesn't
+have, or a tool the design no longer holds. The Material field always starts on the job's material.
+The settings are saved in the design file (Save As copies them), never in your user settings, so
+a new design starts on the defaults. **Restore defaults** in the form clears your edits and opens
+on the design's last door again.
+
+A script, an agent or `plugin.run` that leaves a field out gets that saved setting too, as it
+would get the default in a design with no door.
+
 ### 3D model
 
 With **Make a 3D model** on (the default), each door is also built as a solid, `MD Door 1`,

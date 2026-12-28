@@ -113,8 +113,8 @@ which would cut into the next door.
 
 The bits the toolpaths cut with are the design's own routing tools, under names the run owns
 (`MD_ProfileBit`, `MD_PanelPocketBit`, `MD_PanelEdgeBit`, `MD_EdgeBit`, `MD_FluteBit`,
-`MD_ScribeBit`): added when the design does not have them, set to the form's bit (kind, diameter,
-V angle) when it does. When such a bit has no cutting data for the job's
+`MD_ScribeBit`), one for each feature the door cuts: added when the design does not have them, set
+to the form's bit (kind, diameter, V angle) when it does. A feature turned off leaves its bit as it is. When such a bit has no cutting data for the job's
 material, it takes the speeds and feeds of the starter tool (the Tool Database's *Starter tools*
 library) of the same kind and size, and the V angle of a V-bit; the reply says which. Data you
 set is never replaced. Change the bit's size on a later run and copied numbers give way to the new

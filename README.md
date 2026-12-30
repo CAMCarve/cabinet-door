@@ -44,7 +44,7 @@ cut leaves its bit in the design as it is.
 | Door | Units, style, width, height, thickness |
 | Doors on the Sheet | Number of doors, doors a row, gap |
 | Frame | Stile width, top and bottom rails, panel rows and columns (1 to 6), centre rail width; the top rail at the arch's ends (arched styles), the shoulder width (Cathedral styles), the corner radius (Corner Radius) |
-| Panels | Raised panels, panel edge width, pocket depth; the pocket's tool or bit; the raised panel edge's tool or bit type, diameter and V angle |
+| Panels | Raised panels, panel edge width, pocket depth; the pocket's tool or bit; Finish the pocket's edge, its finish pass and its smaller end mill; the raised panel edge's tool or bit type, diameter and V angle |
 | Edges | Inside edge (V-bit on the line, chamfer inside, off) and its depth, outside edge (V-bit on the line, off) and its depth; their shared V-bit's tool or diameter and angle |
 | Fluting | None, vertical, horizontal or crossing; spacing, depth, inset on flat panels; the flutes' tool or bit type, diameter and V angle |
 | Scribe Lines | None, full height, or across the rails; depth; the scribe lines' tool or bit type, diameter and V angle |
@@ -112,7 +112,7 @@ The reply also says when the gap between the doors is narrower than the bit that
 which would cut into the next door.
 
 The bits the toolpaths cut with are the design's own routing tools, under names the run owns
-(`MD_ProfileBit`, `MD_PanelPocketBit`, `MD_PanelEdgeBit`, `MD_EdgeBit`, `MD_FluteBit`,
+(`MD_ProfileBit`, `MD_PanelPocketBit`, `MD_PocketFinishBit`, `MD_PanelEdgeBit`, `MD_EdgeBit`, `MD_FluteBit`,
 `MD_ScribeBit`), one for each feature the door cuts: added when the design does not have them, set
 to the form's bit (kind, diameter, V angle) when it does. A feature turned off leaves its bit as it is. When such a bit has no cutting data for the job's
 material, it takes the speeds and feeds of the starter tool (the Tool Database's *Starter tools*
@@ -142,7 +142,7 @@ refused before anything is drawn. With **None**, the tool the run owns is used, 
 
 | Toolpath | Routing command | Over |
 |---|---|---|
-| Door Panel Pocket | Pocket, offset | the rings round raised fields, or flat panels whole |
+| Door Panel Pocket | Pocket, offset; with **Finish the pocket's edge**, a smaller end mill after it clears the corners and laps the walls once at full depth | the rings round raised fields, or flat panels whole |
 | Door Raised Panel Edge | Profile on the line (end mill) or Quick Engrave (V-bit) | the raised fields' edges, at the pocket depth |
 | Door Fluting Lines | Fluting | the flutes |
 | Door Scribe Lines | Fluting, full depth | the scribe lines |

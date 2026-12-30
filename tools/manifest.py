@@ -82,6 +82,11 @@ length("panel_edge", S, "Panel edge width", "2 1/8 in", "Raised panels: the pock
 length("pocket_depth", S, "Pocket depth", "3/8 in", "How deep the panels (or the rings round raised ones) are pocketed")
 tool("pocket_tool", S, "Door Panel Pocket")
 length("pocket_bit", S, "Pocket bit diameter", "1/4 in", "Door Panel Pocket's end mill", **when_none("pocket_tool"))
+FINISHED = {"field": "pocket_finish", "eq": True}
+f("pocket_finish", S, "Finish the pocket's edge", "After the pocket's bit, a smaller end mill clears the corners it could not reach and goes once round the pocket's walls at full depth, so the corners are left at the smaller bit's radius: 1/16 in with a 1/8 in bit. One toolpath, with a tool change", type="boolean", default=False, **visible(tp))
+length("pocket_finish_pass", S, "Finish pass", "1/64 in", "The wall the pocket's bit leaves for the finish bit to cut away; less than the pocket bit's radius (0: the finish clears only the corners)", **visible(tp, FINISHED))
+tool("pocket_finish_tool", S, "Pocket finish", FINISHED)
+length("pocket_finish_bit", S, "Finish bit diameter", "1/8 in", "The pocket finish's end mill: smaller than the pocket's bit", **when_none("pocket_finish_tool", FINISHED))
 tool("panel_tool", S, "Door Raised Panel Edge", raised)
 choice("panel_bit_type", S, "Raised panel bit", "end_mill", PANEL_BITS, "Door Raised Panel Edge's bit, run along the panel line at the pocket depth: an end mill is cut with the routing profile, a V-bit with quick engrave", **when_none("panel_tool", raised))
 length("panel_bit", S, "Raised panel bit diameter", "1/2 in", "Door Raised Panel Edge's bit", **when_none("panel_tool", raised))

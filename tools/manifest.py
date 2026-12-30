@@ -124,7 +124,7 @@ f("create_model", S, "Make a 3D model", "Build each door as a solid with every t
 f("create_toolpaths", S, "Create toolpaths", "Have SolidCraft make the toolpaths over the drawings: Door Panel Pocket, Door Raised Panel Edge, Door Fluting Lines, Door Scribe Lines, Door Inside Edge, Door Outside Edge, then Cabinet Door Profile cutting each door out, as its own forms would: drawn, timed, and editable from the Routing tab. Run also sets the job's material: the door thickness, and material big enough for the doors. The bits the toolpaths cut with are the design's own tools: added when it does not have them, set to the bits in each feature's section when it does", type="boolean", default=True)
 f("material", S, "Material", "The material the job is cut from, out of Routing's material database. Starts on the job's; picking another changes the job's, for every toolpath in the design, and the reply names the others it affects. The line under the field says which bits have no cutting data for it: G-code export refuses their toolpaths until the Tool Database has some", **{"$ref": "#/$defs/material"}, **visible(tp))
 man = {
- "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.8.0", "min_host_version": "0.65.0",
+ "id": "cabinet-door", "name": "CAMCarve Cabinet Door", "version": "0.9.0", "min_host_version": "0.65.0",
  "description": "One-piece MDF cabinet doors: set the size, frame, panels, fluting and scribe lines, and the doors are drawn as sketches with their toolpaths written into the design's routing job. An altered port of JimAndi Gadgets' Easy MDF Door Maker.",
  "capabilities": ["commands@0.2", "dialog@0.1", "storage@0.1"],
  "$defs": {"tool": TOOL_DEF, "material": {"type": "string", "default": "job", "x-solidcraft-choices": "hook"}},

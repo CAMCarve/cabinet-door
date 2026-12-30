@@ -265,10 +265,10 @@ fn job_material(form: &Value, list: &Value, toolpaths: bool) -> Result<(Material
 
 /// Host calls kept for all but the drawing: the design's job and routing (one read each, the last
 /// run's toolpaths removed by name — at most its seven), the Job Setup, the tools the run owns (at
-/// most its six, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
+/// most its seven, each added, edited, or removed and added), the two sketch reads the ring and field picks take, the
 /// toolpaths (at most its seven), the regenerate, and the job's material, the
 /// database, the starter tools, the closing read of the cutting data and the saving of the form (a read and a write).
-const RESERVE: usize = 37;
+const RESERVE: usize = 39;
 
 fn build(p: &Value) -> Result<Value, PluginError> {
     let mut spec = door::Spec::from_form(p)?;

@@ -377,6 +377,73 @@
                 ]
               }
             },
+            "pocket_finish": {
+              "title": "Finish the pocket's edge",
+              "description": "After the pocket's bit, a smaller end mill clears the corners it could not reach and goes once round the pocket's walls at full depth, so the corners are left at the smaller bit's radius: 1/16 in with a 1/8 in bit. One toolpath, with a tool change",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "create_toolpaths",
+                "eq": true
+              }
+            },
+            "pocket_finish_pass": {
+              "title": "Finish pass",
+              "description": "The wall the pocket's bit leaves for the finish bit to cut away, less than the finish bit's radius; 0: the finish clears only the corners: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/64 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "pocket_finish",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "pocket_finish_tool": {
+              "title": "Pocket finish tool",
+              "description": "Pocket finish's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",
+              "$ref": "#/$defs/tool",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "pocket_finish",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "pocket_finish_bit": {
+              "title": "Finish bit diameter",
+              "description": "The pocket finish's end mill, smaller than the pocket's bit: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "type": "string",
+              "default": "1/8 in",
+              "x-solidcraft-visible-when": {
+                "all": [
+                  {
+                    "field": "create_toolpaths",
+                    "eq": true
+                  },
+                  {
+                    "field": "pocket_finish",
+                    "eq": true
+                  },
+                  {
+                    "field": "pocket_finish_tool",
+                    "eq": "none"
+                  }
+                ]
+              }
+            },
             "panel_tool": {
               "title": "Door Raised Panel Edge tool",
               "description": "Door Raised Panel Edge's tool from the design's routing tools (the ones the Routing tab holds): only the tools that can cut it are offered, and the line under the field shows the picked tool's size and the speeds and feeds the design holds for it. None: cut with the bit set below",

@@ -47,6 +47,7 @@ pub fn is_ours(toolpath: &Value) -> bool {
 /// sizes and shapes; the Routing tab owns the cutting data beside them.
 pub const PROFILE_TOOL: &str = "MD_ProfileBit";
 pub const POCKET_TOOL: &str = "MD_PanelPocketBit";
+pub const POCKET_FINISH_TOOL: &str = "MD_PocketFinishBit";
 pub const PANEL_TOOL: &str = "MD_PanelEdgeBit";
 pub const EDGE_TOOL: &str = "MD_EdgeBit";
 pub const FLUTE_TOOL: &str = "MD_FluteBit";
@@ -142,14 +143,17 @@ fn picked<'a>(tools: &'a [DesignTool], key: &Option<String>, field: &str, takes:
 }
 
 const MILLS: &[&str] = &["end_mill", "bull_nose"];
+/// The pocket's finish: a square end mill, for the squarest corners.
+const SQUARE_MILLS: &[&str] = &["end_mill"];
 const FLUTERS: &[&str] = &["ball_nose", "v_bit", "end_mill"];
 const PANEL_EDGERS: &[&str] = &["end_mill", "bull_nose", "v_bit"];
 const V_BITS: &[&str] = &["v_bit"];
 
 /// Each Tool field of the dialog, with the tool kinds its operation can cut with.
-pub const TOOL_FIELDS: [(&str, &[&str]); 6] = [
+pub const TOOL_FIELDS: [(&str, &[&str]); 7] = [
     ("profile_tool", MILLS),
     ("pocket_tool", MILLS),
+    ("pocket_finish_tool", SQUARE_MILLS),
     ("panel_tool", PANEL_EDGERS),
     ("edge_tool", V_BITS),
     ("flute_tool", FLUTERS),
@@ -230,6 +234,9 @@ pub fn owned_tools(s: &Spec) -> Vec<OwnedTool> {
     }
     if t.pocket.is_none() {
         out.push(OwnedTool { name: POCKET_TOOL, ..bit(Bit::EndMill, s.pocket_bit, 90.0) });
+    }
+    if t.pocket_finish.is_none() && s.pocket_finish {
+        out.push(OwnedTool { name: POCKET_FINISH_TOOL, ..bit(Bit::EndMill, s.pocket_finish_bit, 90.0) });
     }
     if t.panel.is_none() && s.raised {
         out.push(OwnedTool { name: PANEL_TOOL, ..bit(s.panel_bit_type, s.panel_bit, s.panel_vbit_angle) });
@@ -344,6 +351,8 @@ pub fn cuts(s: &Spec, tools: &[DesignTool]) -> Result<Vec<Ask>, PluginError> {
     let t = &s.tools;
     let profile_tool = picked(tools, &t.profile, "profile_tool", MILLS, PROFILE)?;
     let pocket_tool = picked(tools, &t.pocket, "pocket_tool", MILLS, "Door Panel Pocket")?;
+    let finish_tool =
+        if s.pocket_finish { picked(tools, &t.pocket_finish, "pocket_finish_tool", SQUARE_MILLS, "the pocket's finish")? } else { None };
     let panel_tool = picked(tools, &t.panel, "panel_tool", PANEL_EDGERS, "Door Raised Panel Edge")?;
     let edge_tool = picked(tools, &t.edge, "edge_tool", V_BITS, "the edges")?;
     let flute_tool = picked(tools, &t.flute, "flute_tool", FLUTERS, "Door Fluting Lines")?;
@@ -354,8 +363,26 @@ pub fn cuts(s: &Spec, tools: &[DesignTool]) -> Result<Vec<Ask>, PluginError> {
     let mut v = Vec::new();
     let mut push = |command, name, sketch, pick, params| v.push(Ask { command, name, sketch, pick, params });
     // The panels pocketed: a raised panel's ring round its field, a flat panel whole. Offset,
-    // plunged, no allowance, no finishing lap (the gadget's profile pass last).
+    // plunged, no allowance. With the finish on, a smaller end mill then clears what the pocket's
+    // bit could not reach (its corners) and laps the walls once at full depth, cutting away the
+    // finish pass the pocket's bit left: Routing's pocket with more tools.
     let (sketch, pick) = if s.raised { (POCKETS, Pick::Rings) } else { (FRAMES, Pick::Shapes) };
+    let (more, final_pass) = if s.pocket_finish {
+        let pocket = pocket_tool.map_or(s.pocket_bit, |t| t.diameter);
+        let finish = finish_tool.map_or(s.pocket_finish_bit, |t| t.diameter);
+        let key = if finish_tool.is_some() { "pocket_finish_tool" } else { "pocket_finish_bit" };
+        if finish >= pocket {
+            return Err(bad(key, format!("must be smaller than the pocket's bit ({}), to reach into its corners", s.show(pocket))));
+        }
+        // Routing asks it of each of the pocket's bits: the finish bit's radius, the smaller, is
+        // the limit.
+        if s.pocket_finish_pass >= finish / 2.0 {
+            return Err(bad("pocket_finish_pass", format!("must be less than the finish bit's radius ({})", s.show(finish / 2.0))));
+        }
+        (vec![named(finish_tool, POCKET_FINISH_TOOL)], s.pocket_finish_pass)
+    } else {
+        (Vec::new(), 0.0)
+    };
     push(
         "routing.toolpath.pocket",
         POCKET,
@@ -364,10 +391,11 @@ pub fn cuts(s: &Spec, tools: &[DesignTool]) -> Result<Vec<Ask>, PluginError> {
         json!({
             "name": POCKET,
             "tool": named(pocket_tool, POCKET_TOOL),
+            "more_tools": more,
             "depth": s.pocket_depth,
             "style": "offset",
             "allowance": 0.0,
-            "final_pass": 0.0,
+            "final_pass": final_pass,
             "ramp_angle_deg": 0.0,
         }),
     );
@@ -571,6 +599,52 @@ mod tests {
         assert!((w - s.inside_depth * 30f64.to_radians().tan()).abs() < 1e-9);
         // Profile's tool is None: the tool the run owns.
         assert_eq!(by(PROFILE)["tool"], PROFILE_TOOL);
+    }
+
+    /// The pocket's finish: off, one tool and no lap; on, the finish bit after the pocket's, the
+    /// finish pass left for it, and its bit owned when no tool is picked.
+    #[test]
+    fn the_pocket_finish_adds_a_smaller_end_mill_round_the_edge() {
+        let pocket = |p: Value, tools: &[DesignTool]| {
+            let c = cuts(&Spec::from_form(&p).unwrap(), tools).unwrap();
+            c.into_iter().find(|c| c.name == POCKET).unwrap().params
+        };
+        let off = pocket(json!({}), &[]);
+        assert_eq!((&off["more_tools"], &off["final_pass"]), (&json!([]), &json!(0.0)));
+        assert!(!owned_tools(&Spec::from_form(&json!({})).unwrap()).iter().any(|t| t.name == POCKET_FINISH_TOOL));
+        let on = json!({"pocket_finish": true});
+        let p = pocket(on.clone(), &[]);
+        assert_eq!(p["more_tools"], json!([POCKET_FINISH_TOOL]));
+        assert!((p["final_pass"].as_f64().unwrap() - crate::door::INCH / 64.0).abs() < 1e-9);
+        let owned = owned_tools(&Spec::from_form(&on).unwrap());
+        let finish = owned.iter().find(|t| t.name == POCKET_FINISH_TOOL).unwrap();
+        assert_eq!((finish.kind, finish.diameter), ("end_mill", crate::door::INCH / 8.0));
+        // A picked end mill, by name; a ball nose is refused, as is one no smaller than the pocket's.
+        let tools = [
+            tool("1/8 in end mill", "end_mill", 3.175, 90.0, &[1]),
+            tool("1/4 in end mill", "end_mill", 6.35, 90.0, &[2]),
+            tool("1/8 in ball nose", "ball_nose", 3.175, 90.0, &[3]),
+        ];
+        let picked = pocket(json!({"pocket_finish": true, "pocket_finish_tool": "1/8 in end mill"}), &tools);
+        assert_eq!(picked["more_tools"], json!(["1/8 in end mill"]));
+        let refused = |p: Value, tools: &[DesignTool]| match cuts(&Spec::from_form(&p).unwrap(), tools) {
+            Err(PluginError::InvalidInput(f)) => f.field,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_tool": "1/8 in ball nose"}), &tools), "pocket_finish_tool");
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_tool": "1/4 in end mill"}), &tools), "pocket_finish_tool");
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_bit": "1/4"}), &[]), "pocket_finish_bit");
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_pass": "1/8"}), &[]), "pocket_finish_pass", "over both bits' radii");
+        // Between the two radii (1/16 in and 1/8 in): the finish bit's is the limit, as Routing's.
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_pass": "5/64"}), &[]), "pocket_finish_pass");
+        assert_eq!(
+            refused(json!({"pocket_finish": true, "pocket_finish_bit": "1/32"}), &[]),
+            "pocket_finish_pass",
+            "1/64 in is a 1/32 in bit's radius"
+        );
+        assert!(cuts(&Spec::from_form(&json!({"pocket_finish": true, "pocket_finish_pass": "1/32"})).unwrap(), &[]).is_ok());
+        // Without toolpaths the finish asks for nothing.
+        assert!(Spec::from_form(&json!({"pocket_finish": true, "create_toolpaths": false, "pocket_finish_bit": "0"})).is_ok());
     }
 
     #[test]

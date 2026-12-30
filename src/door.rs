@@ -144,6 +144,11 @@ pub struct Spec {
     pub profile_bit: f64,
     pub profile_tabs: u32,
     pub pocket_bit: f64,
+    /// A finish pass round the pocket's edge with a smaller end mill, for squarer corners: the
+    /// wall the pocket's bit leaves for it, and its bit when no tool is picked.
+    pub pocket_finish: bool,
+    pub pocket_finish_pass: f64,
+    pub pocket_finish_bit: f64,
     pub panel_bit_type: Bit,
     pub panel_bit: f64,
     pub inside_edge: Edge,
@@ -169,6 +174,7 @@ pub struct Spec {
 pub struct Tools {
     pub profile: Option<String>,
     pub pocket: Option<String>,
+    pub pocket_finish: Option<String>,
     pub panel: Option<String>,
     pub edge: Option<String>,
     pub flute: Option<String>,
@@ -260,6 +266,9 @@ impl Spec {
             profile_bit: len("profile_bit", 0.25)?,
             profile_tabs: whole(p, "profile_tabs", 0.0, 0.0, 100.0)? as u32,
             pocket_bit: len("pocket_bit", 0.25)?,
+            pocket_finish: flag(p, "pocket_finish", false)?,
+            pocket_finish_pass: len("pocket_finish_pass", 1.0 / 64.0)?,
+            pocket_finish_bit: len("pocket_finish_bit", 0.125)?,
             // The raised panel edge runs on a closed line: the routing profile takes an end
             // mill (or a bull nose, picked as a tool), quick engrave a V-bit. A ball nose has
             // no counterpart on a closed line — fluting only runs open lines.
@@ -279,6 +288,7 @@ impl Spec {
             tools: Tools {
                 profile: tool(p, "profile_tool")?,
                 pocket: tool(p, "pocket_tool")?,
+                pocket_finish: tool(p, "pocket_finish_tool")?,
                 panel: tool(p, "panel_tool")?,
                 edge: tool(p, "edge_tool")?,
                 flute: tool(p, "flute_tool")?,
@@ -442,6 +452,16 @@ impl Spec {
                 let (key, v) = (*key, *v);
                 if v.is_nan() || v <= 0.0 {
                     return Err(bad(key, "must be greater than zero"));
+                }
+            }
+            // The finish pass's sizes against the pocket's bit are checked with the toolpaths,
+            // where a picked tool's size is known; here only what the form alone says.
+            if self.toolpaths && self.pocket_finish {
+                if t.pocket_finish.is_none() && (self.pocket_finish_bit.is_nan() || self.pocket_finish_bit <= 0.0) {
+                    return Err(bad("pocket_finish_bit", "must be greater than zero"));
+                }
+                if self.pocket_finish_pass.is_nan() || self.pocket_finish_pass < 0.0 {
+                    return Err(bad("pocket_finish_pass", "can't be negative"));
                 }
             }
             for (key, a) in [
@@ -900,7 +920,20 @@ mod tests {
             (&["units", "style", "thickness"][..], "Door"),
             (&["count", "gap"][..], "Doors on the Sheet"),
             (&["stile", "corner_radius", "center_rail"][..], "Frame"),
-            (&["raised", "pocket_tool", "panel_tool", "panel_bit", "panel_vbit_angle"][..], "Panels"),
+            (
+                &[
+                    "raised",
+                    "pocket_tool",
+                    "pocket_finish",
+                    "pocket_finish_pass",
+                    "pocket_finish_tool",
+                    "pocket_finish_bit",
+                    "panel_tool",
+                    "panel_bit",
+                    "panel_vbit_angle",
+                ][..],
+                "Panels",
+            ),
             (&["inside_edge", "outside_edge", "edge_tool", "edge_bit", "edge_angle"][..], "Edges"),
             (&["fluting", "flute_tool", "flute_bit", "flute_vbit_angle"][..], "Fluting"),
             (&["scribe_lines", "scribe_tool", "scribe_bit", "scribe_vbit_angle"][..], "Scribe Lines"),

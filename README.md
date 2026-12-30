@@ -142,7 +142,7 @@ refused before anything is drawn. With **None**, the tool the run owns is used, 
 
 | Toolpath | Routing command | Over |
 |---|---|---|
-| Door Panel Pocket | Pocket, offset; with **Finish the pocket's edge**, a smaller end mill after it clears the corners and laps the walls once at full depth | the rings round raised fields, or flat panels whole |
+| Door Panel Pocket | Pocket, offset; with **Finish the pocket's edge**, a second operation in the same toolpath, after a tool change: a smaller end mill clears the corners and laps the walls once at full depth | the rings round raised fields, or flat panels whole |
 | Door Raised Panel Edge | Profile on the line (end mill) or Quick Engrave (V-bit) | the raised fields' edges, at the pocket depth |
 | Door Fluting Lines | Fluting | the flutes |
 | Door Scribe Lines | Fluting, full depth | the scribe lines |

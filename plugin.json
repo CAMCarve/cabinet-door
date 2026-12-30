@@ -389,7 +389,7 @@
             },
             "pocket_finish_pass": {
               "title": "Finish pass",
-              "description": "The wall the pocket's bit leaves for the finish bit to cut away; less than the pocket bit's radius (0: the finish clears only the corners): a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "description": "The wall the pocket's bit leaves for the finish bit to cut away, less than the finish bit's radius; 0: the finish clears only the corners: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
               "type": "string",
               "default": "1/64 in",
               "x-solidcraft-visible-when": {
@@ -424,7 +424,7 @@
             },
             "pocket_finish_bit": {
               "title": "Finish bit diameter",
-              "description": "The pocket finish's end mill: smaller than the pocket's bit: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
+              "description": "The pocket finish's end mill, smaller than the pocket's bit: a number in the form's units, a fraction (3/4, 1 1/2) or with its unit (19 mm, 3/4 in)",
               "type": "string",
               "default": "1/8 in",
               "x-solidcraft-visible-when": {

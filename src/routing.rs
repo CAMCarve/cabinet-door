@@ -374,8 +374,10 @@ pub fn cuts(s: &Spec, tools: &[DesignTool]) -> Result<Vec<Ask>, PluginError> {
         if finish >= pocket {
             return Err(bad(key, format!("must be smaller than the pocket's bit ({}), to reach into its corners", s.show(pocket))));
         }
-        if s.pocket_finish_pass >= pocket / 2.0 {
-            return Err(bad("pocket_finish_pass", format!("must be less than the pocket bit's radius ({})", s.show(pocket / 2.0))));
+        // Routing asks it of each of the pocket's bits: the finish bit's radius, the smaller, is
+        // the limit.
+        if s.pocket_finish_pass >= finish / 2.0 {
+            return Err(bad("pocket_finish_pass", format!("must be less than the finish bit's radius ({})", s.show(finish / 2.0))));
         }
         (vec![named(finish_tool, POCKET_FINISH_TOOL)], s.pocket_finish_pass)
     } else {
@@ -632,7 +634,15 @@ mod tests {
         assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_tool": "1/8 in ball nose"}), &tools), "pocket_finish_tool");
         assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_tool": "1/4 in end mill"}), &tools), "pocket_finish_tool");
         assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_bit": "1/4"}), &[]), "pocket_finish_bit");
-        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_pass": "1/8"}), &[]), "pocket_finish_pass", "the pocket bit's radius");
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_pass": "1/8"}), &[]), "pocket_finish_pass", "over both bits' radii");
+        // Between the two radii (1/16 in and 1/8 in): the finish bit's is the limit, as Routing's.
+        assert_eq!(refused(json!({"pocket_finish": true, "pocket_finish_pass": "5/64"}), &[]), "pocket_finish_pass");
+        assert_eq!(
+            refused(json!({"pocket_finish": true, "pocket_finish_bit": "1/32"}), &[]),
+            "pocket_finish_pass",
+            "1/64 in is a 1/32 in bit's radius"
+        );
+        assert!(cuts(&Spec::from_form(&json!({"pocket_finish": true, "pocket_finish_pass": "1/32"})).unwrap(), &[]).is_ok());
         // Without toolpaths the finish asks for nothing.
         assert!(Spec::from_form(&json!({"pocket_finish": true, "create_toolpaths": false, "pocket_finish_bit": "0"})).is_ok());
     }
